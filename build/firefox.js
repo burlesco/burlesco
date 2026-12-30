@@ -48,7 +48,7 @@ function manifest(sites, content, version) {
     description: 'Leia notícias sem ser assinante, burle o paywall',
     homepage_url: 'https://burles.co',
     author: 'rodorgas',
-    icons: { 128: 'icon.png' },
+    icons: { 961: 'icon.png' },
     background: { scripts: ['background.js'] },
     content_scripts: content.map(c => ({
       matches: unique(c.sites.flatMap(s => s.rule.matches)),

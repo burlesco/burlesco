@@ -45,9 +45,15 @@ test('the manifest is an MV2 extension that updates from burlesco-update', async
 test('the extension ships the icon its manifest names', async () => {
   const files = await build([alpha]);
   const m = JSON.parse(files['dist/firefox/manifest.json']);
-  const icon = files[`dist/firefox/${m.icons['128']}`];
-  assert.ok(Buffer.isBuffer(icon));
-  assert.equal(icon.subarray(1, 4).toString(), 'PNG');
+  assert.ok(Object.keys(m.icons).length);
+  for (const [size, path] of Object.entries(m.icons)) {
+    const icon = files[`dist/firefox/${path}`];
+    assert.ok(Buffer.isBuffer(icon));
+    assert.equal(icon.subarray(1, 4).toString(), 'PNG');
+    // Width and height in the PNG's IHDR chunk.
+    assert.equal(icon.readUInt32BE(16), Number(size));
+    assert.equal(icon.readUInt32BE(20), Number(size));
+  }
 });
 
 test('the extension ships the license, as today', async () => {

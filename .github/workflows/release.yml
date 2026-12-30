@@ -3,11 +3,11 @@
 #   2. signs the extension on AMO (unlisted: it's self-hosted);
 #   3. creates the GitHub release with burlesco-firefox.xpi and
 #      burlesco.user.js;
-#   4. publishes firefox.json to burlesco/burlesco-update, so Firefox installs
-#      update. chromium.xml there is left untouched.
+#   4. for stable releases only, publishes firefox.json to burlesco/burlesco-update.
+#      chromium.xml there is left untouched.
 #
 # Tags: v15.0 is a release. v15.0-rc1 is a GitHub pre-release of version
-# 15.0; it still signs and publishes firefox.json, so revert that afterwards.
+# 15.0. It still signs, but leaves the production feed unchanged.
 # AMO never signs the same version twice, so a pre-release burns its version.
 #
 # Secrets (Settings > Secrets and variables > Actions):
@@ -63,6 +63,26 @@ jobs:
             echo "manifest version $built, tag version $BURLESCO_VERSION"
             exit 1
           fi
+          script_version=$(awk '$1 == "//" && $2 == "@version" {print $3}' dist/burlesco.user.js)
+          if [ "$script_version" != "$BURLESCO_VERSION" ]; then
+            echo "userscript version $script_version, tag version $BURLESCO_VERSION"
+            exit 1
+          fi
+          npx web-ext lint --self-hosted --source-dir dist/firefox
+
+      # Catch missing credentials before AMO consumes the version.
+      - name: Check release credentials
+        env:
+          AMO_JWT_ISSUER: ${{ secrets.AMO_JWT_ISSUER }}
+          AMO_JWT_SECRET: ${{ secrets.AMO_JWT_SECRET }}
+          BURLESCO_UPDATE_TOKEN: ${{ secrets.BURLESCO_UPDATE_TOKEN }}
+          PRERELEASE: ${{ steps.tag.outputs.prerelease }}
+        run: |
+          : "${AMO_JWT_ISSUER:?Missing AMO_JWT_ISSUER}"
+          : "${AMO_JWT_SECRET:?Missing AMO_JWT_SECRET}"
+          if [ "$PRERELEASE" = false ]; then
+            : "${BURLESCO_UPDATE_TOKEN:?Missing BURLESCO_UPDATE_TOKEN}"
+          fi
 
       - name: Sign the Firefox extension
         env:
@@ -96,6 +116,7 @@ jobs:
             --verify-tag --title "$TAG" --generate-notes "${flags[@]}"
 
       - name: Check out burlesco-update
+        if: steps.tag.outputs.prerelease == 'false'
         uses: actions/checkout@v4
         with:
           repository: burlesco/burlesco-update
@@ -104,6 +125,7 @@ jobs:
           path: burlesco-update
 
       - name: Publish firefox.json
+        if: steps.tag.outputs.prerelease == 'false'
         working-directory: burlesco-update
         run: |
           cp "$RUNNER_TEMP/update/firefox.json" firefox.json
