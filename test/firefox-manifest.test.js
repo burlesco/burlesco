@@ -30,14 +30,14 @@ const beta = {
   userscript: { blockRequests: [{ urls: ['*://userscript-only.com/*'] }] },
 };
 
-test('the manifest is an MV2 extension that updates from burlesco-update', async () => {
+test('the manifest is an MV2 extension that updates from the latest stable release', async () => {
   const m = await manifest([alpha], { version: '15.0' });
   assert.equal(m.manifest_version, 2);
   assert.equal(m.name, 'burlesco');
   assert.equal(m.version, '15.0');
   assert.deepEqual(m.browser_specific_settings.gecko, {
     id: 'burlesco@burles.co',
-    update_url: 'https://burlesco.github.io/burlesco-update/firefox.json',
+    update_url: 'https://github.com/burlesco/burlesco/releases/latest/download/firefox.json',
   });
   assert.deepEqual(m.background.scripts, ['background.js']);
 });

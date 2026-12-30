@@ -31,6 +31,14 @@ Comandos (requer Node 22 e `npm ci`):
 
 Uma tag `v*` publica as duas versões (veja `.github/workflows/release.yml`).
 
+O Firefox consulta o arquivo `firefox.json` da última versão estável no GitHub.
+Publique o manifesto junto com o XPI assinado. As instalações anteriores à
+versão 15 usam o endereço antigo em `burlesco-update`. Para migrá-las
+automaticamente, atualize o manifesto antigo uma última vez para apontar
+para o XPI da versão 15. Mantenha esse endereço acessível enquanto houver
+instalações que ainda precisem migrar. Também é possível instalar o XPI
+da versão atual manualmente.
+
 O userscript funciona apenas com o Tampermonkey, porque é o único com suporte a API @webRequest.
 
 ----

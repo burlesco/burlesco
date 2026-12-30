@@ -1,6 +1,6 @@
 // Used by .github/workflows/release.yml:
 //   node build/release-cli.js <tag> <dir>
-// Writes <dir>/firefox.json for burlesco-update and prints `version=` and
+// Writes <dir>/firefox.json for the release and prints `version=` and
 // `prerelease=` lines for $GITHUB_OUTPUT. Fails on a tag that isn't a
 // signable version, before anything is built or signed.
 import { mkdir, writeFile } from 'node:fs/promises';

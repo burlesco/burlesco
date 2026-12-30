@@ -2,9 +2,7 @@
 #   1. builds the userscript and the Firefox extension with the tag's version;
 #   2. signs the extension on AMO (unlisted: it's self-hosted);
 #   3. creates the GitHub release with burlesco-firefox.xpi and
-#      burlesco.user.js;
-#   4. for stable releases only, publishes firefox.json to burlesco/burlesco-update.
-#      chromium.xml there is left untouched.
+#      burlesco.user.js, plus firefox.json for stable releases.
 #
 # Tags: v15.0 is a release. v15.0-rc1 is a GitHub pre-release of version
 # 15.0. It still signs, but leaves the production feed unchanged.
@@ -14,9 +12,6 @@
 #   AMO_JWT_ISSUER         AMO API key ("JWT issuer"),
 #                          https://addons.mozilla.org/developers/addon/api/key/
 #   AMO_JWT_SECRET         AMO API secret ("JWT secret"), same page.
-#   BURLESCO_UPDATE_TOKEN  token that can push to burlesco/burlesco-update,
-#                          e.g. a fine-grained PAT with Contents: read/write
-#                          on that repo only.
 # The release itself uses the built-in GITHUB_TOKEN.
 name: Release
 
@@ -75,14 +70,9 @@ jobs:
         env:
           AMO_JWT_ISSUER: ${{ secrets.AMO_JWT_ISSUER }}
           AMO_JWT_SECRET: ${{ secrets.AMO_JWT_SECRET }}
-          BURLESCO_UPDATE_TOKEN: ${{ secrets.BURLESCO_UPDATE_TOKEN }}
-          PRERELEASE: ${{ steps.tag.outputs.prerelease }}
         run: |
           : "${AMO_JWT_ISSUER:?Missing AMO_JWT_ISSUER}"
           : "${AMO_JWT_SECRET:?Missing AMO_JWT_SECRET}"
-          if [ "$PRERELEASE" = false ]; then
-            : "${BURLESCO_UPDATE_TOKEN:?Missing BURLESCO_UPDATE_TOKEN}"
-          fi
 
       - name: Sign the Firefox extension
         env:
@@ -110,27 +100,13 @@ jobs:
           PRERELEASE: ${{ steps.tag.outputs.prerelease }}
         run: |
           flags=()
-          if [ "$PRERELEASE" = true ]; then flags+=(--prerelease); fi
+          assets=(dist/burlesco-firefox.xpi dist/burlesco.user.js)
+          if [ "$PRERELEASE" = true ]; then
+            flags+=(--prerelease)
+          else
+            flags+=(--latest)
+            assets+=("$RUNNER_TEMP/update/firefox.json")
+          fi
           gh release create "$TAG" \
-            dist/burlesco-firefox.xpi dist/burlesco.user.js \
+            "${assets[@]}" \
             --verify-tag --title "$TAG" --generate-notes "${flags[@]}"
-
-      - name: Check out burlesco-update
-        if: steps.tag.outputs.prerelease == 'false'
-        uses: actions/checkout@v4
-        with:
-          repository: burlesco/burlesco-update
-          ref: master
-          token: ${{ secrets.BURLESCO_UPDATE_TOKEN }}
-          path: burlesco-update
-
-      - name: Publish firefox.json
-        if: steps.tag.outputs.prerelease == 'false'
-        working-directory: burlesco-update
-        run: |
-          cp "$RUNNER_TEMP/update/firefox.json" firefox.json
-          git config user.name 'github-actions[bot]'
-          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add firefox.json
-          git commit -m "Firefox $TAG"
-          git push origin HEAD:master

@@ -1,5 +1,5 @@
 // What a release tag means (#424): the version both Targets ship with, and
-// the `firefox.json` that `burlesco-update` serves to Firefox installs.
+// the `firefox.json` served from the latest stable GitHub release.
 
 // AMO signs only 1-4 dot-separated numbers, each without leading zeros.
 // A `-label` suffix (v15.0-rc1) marks a GitHub pre-release; the version is

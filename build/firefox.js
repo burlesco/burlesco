@@ -60,7 +60,7 @@ function manifest(sites, content, version) {
     browser_specific_settings: {
       gecko: {
         id: 'burlesco@burles.co',
-        update_url: 'https://burlesco.github.io/burlesco-update/firefox.json',
+        update_url: 'https://github.com/burlesco/burlesco/releases/latest/download/firefox.json',
       },
     },
   };
