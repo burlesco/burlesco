@@ -229,7 +229,7 @@ export class Prober {
   private constructor(browser: Browser, timing: Timing) { this.browser = browser; this.timing = timing; }
 
   static async launch(opts: { headless?: boolean; timing?: Timing } = {}) {
-    const browser = await puppeteer.launch({
+    const start = () => puppeteer.launch({
       browser: 'firefox', executablePath: FIREFOX, headless: opts.headless ?? true,
       // The default of 3 minutes would let one stuck command stall the run.
       protocolTimeout: 40_000,
@@ -243,6 +243,8 @@ export class Prober {
         'general.smoothScroll': false,
       },
     });
+    // On a busy machine Firefox sometimes takes too long to start.
+    const browser = await start().catch(start);
     return new Prober(browser, opts.timing ?? DEFAULT_TIMING);
   }
 
