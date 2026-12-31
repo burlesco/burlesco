@@ -70,7 +70,7 @@ test('Hard judged from a very short text alone is not reported with high confide
   const f = judge(n => ({ sent: text(n, 1), prompt: true, ld: { isAccessibleForFree: false } }));
   assert.equal(f.genres[0].kind, 'hard');
   assert.equal(f.genres[0].confidence, 'medium');
-  assert.match(f.genres[0].notes.join(), /declared as paid/);
+  assert.match(f.genres[0].notes.join(), /judged only by how short/);
 });
 
 test('a prompt covering 200 to 500 words of unknown length may cover only a teaser', () => {
@@ -271,4 +271,46 @@ test('a few articles that may be paid keep "no Paywall" from being certain', asy
     const f = await some(n => ({ sent: text(n, 4), prompt: true, ...made }));
     assert.equal(f.paywall, 'unknown', JSON.stringify(f.genres));
   }
+});
+
+test('an article declared as free is not Hard because its declared length is wrong', () => {
+  const f = judge(n => ({ sent: text(n, 8), prompt: true, ld: { isAccessibleForFree: true, wordCount: 900 } }));
+  assert.equal(f.paywall, 'unknown', JSON.stringify(f.genres));
+  // With no word on whether it is free, the length alone leaves a doubt.
+  assert.equal(judge(n => ({ sent: text(n, 5), prompt: true, ld: { wordCount: 900 } })).genres[0].confidence, 'medium');
+});
+
+test('an Allowance counts every article one reader opened, whatever Genre each turns out to be', async () => {
+  for (const every of [2, 3]) {
+    const f = await plan((n, genre, _ip, session) => ({ ...counts(3, session, n) ? { sent: text(n, 14) } : covered(n), ld: genre === 'news' && n % every === 0 ? { articleSection: 'Opinião' } : {} }));
+    for (const g of f.genres) assert.ok(g.allowance.free === 3 || g.confidence !== 'high', `${every}: ${JSON.stringify(g)}`);
+    assert.equal(f.genres[0].allowance.free, 3, JSON.stringify(f.genres[0]));
+  }
+});
+
+test('"every article" is in doubt when some were readable but may be teasers', async () => {
+  const f = await plan(n => n % 4 === 0 ? { sent: text(n, 3), prompt: true } : covered(n));
+  for (const g of f.genres) assert.deepEqual([g.triggers[0].kind, g.confidence], ['inconclusive', 'medium'], JSON.stringify(g));
+});
+
+test('a count that ran out on one Genre casts doubt on "every article" for the other', async () => {
+  // Counted by the IP, on a Publication whose articles all may be teasers.
+  const f = await plan((n, _genre, ip) => counts(3, ip, n) ? { sent: text(n, 3), prompt: true } : covered(n));
+  for (const g of f.genres) assert.ok(!(g.confidence === 'high' && g.triggers.some(t => t.kind === 'every-article')), JSON.stringify(g));
+});
+
+test('"no" is not certain when some articles may be cut short', () => {
+  const f = judge(n => n % 4 === 0 ? { sent: text(n, 6), ld: { isAccessibleForFree: true, wordCount: 900 } } : { sent: text(n, 14) });
+  for (const g of f.genres) assert.notEqual(g.confidence, 'high', JSON.stringify(g));
+});
+
+test('a prompt right after a text a third shorter than declared leaves a doubt, unless declared as free', () => {
+  const paywallOf = (ld: object) => judge(n => ({ sent: text(n, 6), prompt: true, ld: { wordCount: 380, ...ld } })).paywall;
+  assert.equal(paywallOf({}), 'unknown');
+  assert.equal(paywallOf({ isAccessibleForFree: true }), 'no');
+});
+
+test('four blocked articles are not enough to be sure that every article is paid', () => {
+  const [g] = judge(covered).genres;
+  assert.deepEqual([g.triggers[0].kind, g.confidence], ['every-article', 'medium'], JSON.stringify(g));
 });

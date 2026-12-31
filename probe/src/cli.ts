@@ -1,4 +1,4 @@
-// npm run probe -- <homepage | name>... [--articles 4] [--sequence 8] [--headed] [--out dir]
+// npm run probe -- <homepage | name>... [--articles 4] [--sequence 8] [--parallel 3] [--headed] [--out dir]
 // npm run analyse -- <run>             judges saved visits again, offline
 // npm run compare -- <run> <run>       what two runs agree on, offline
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';

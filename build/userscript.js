@@ -35,8 +35,8 @@ function publicationBlock({ rule, techniques }) {
 }
 
 function header(publications, version) {
-  const matches = unique(publications.flatMap(s => s.rule.matches));
-  const connect = unique(publications.flatMap(s => s.techniques.connect));
+  const matches = unique(publications.flatMap(p => p.rule.matches));
+  const connect = unique(publications.flatMap(p => p.techniques.connect));
   const grants = ['GM_webRequest', ...usedGrants(publications)];
 
   const fields = [
@@ -66,7 +66,7 @@ function header(publications, version) {
 // Tampermonkey selectors have no request types: a block covers every type.
 // A block several Publications share (a vendor's script) is listed once.
 function webRequest(publications) {
-  const items = publications.flatMap(s => s.techniques.blockRequests).flatMap(b =>
+  const items = publications.flatMap(p => p.techniques.blockRequests).flatMap(b =>
     b.urls.map(url => ({
       selector: b.except.length
         ? { include: url, exclude: b.except.length === 1 ? b.except[0] : b.except }

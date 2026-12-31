@@ -1,5 +1,6 @@
 // What the visits to one article say together: its verdict, and how the Paywall works on it.
 import { drawnOver, isFirstVisit, isReader, isTurnedAway, type ArticleFinding, type VisitFinding } from './findings.ts';
+import { namesOpinion } from './genre.ts';
 import { DELIVERED, DRAWN_OVER, judgeVisit, movedTo, TOO_SHORT, unusable } from './judge-visit.ts';
 import { LOGIN, PAY, REGISTER } from './page.ts';
 import { declaredFree, isLong, isShort, isWhole, referenceFor, type Read, type Reference } from './reference.ts';
@@ -43,7 +44,7 @@ export function judgeArticle(reads: Read[], common: Set<string>, promos: Set<str
   const visits = reads.map(r => judgeVisit(r, ref, promos)).sort((a, b) => a.order - b.order);
   const first = good[0] ?? reads[0];
   const sections = `${first.raw.section} ${first.raw.types.join(' ')}`;
-  const genre: Genre = /opini[aãoó]|\bcolun|editorial|\bblogs?\b/i.test(sections) ? 'opinion' : first.visit.genre;
+  const genre: Genre = namesOpinion(sections) ? 'opinion' : first.visit.genre;
 
   const asReader = visits.filter(isReader);
   // Turned away from an article that other readers got: that is a Paywall at work.
@@ -89,7 +90,8 @@ export function judgeArticle(reads: Read[], common: Set<string>, promos: Set<str
   out.asks = asksOf([firstBlocked.prompt?.text, ...(firstBlockedRead.visit.capture?.overlays ?? []).map(o => o.text)].filter((t): t is string => !!t));
   out.promptText = firstBlocked.prompt?.text.slice(0, 200) ?? null;
 
-  const works = (v: VisitFinding) => v.outcome === 'readable' && ref.words >= TOO_SHORT;
+  // Once the text is known to be whole, showing all of it is enough, even with a prompt after it.
+  const works = (v: VisitFinding) => (v.outcome === 'readable' || (v.outcome === 'unclear' && extent === 'whole')) && ref.words >= TOO_SHORT;
   if (out.concealment && firstBlocked.inHtml >= DELIVERED) out.releases.push({ name: 'read-html', works: true });
   if (out.blockedWhen === 'after-allowance') out.releases.push({ name: 'clear-storage', works: !out.serverCounts });
   for (const name of tried) out.releases.push({ name, works: visits.some(v => v.condition === name && works(v)) });
@@ -98,7 +100,7 @@ export function judgeArticle(reads: Read[], common: Set<string>, promos: Set<str
   if (arrived) out.verdict = 'soft';
   else if (tried.length < 3) { out.why.push(`${extent === 'unknown' ? UNCLEAR : 'text never arrived'}, Releases not tried yet`); out.needsReleases = true; }
   else if (extent === 'unknown') out.why.push(UNCLEAR);
-  else { out.verdict = 'hard'; out.inferred = extent === 'teaser' && !isShort(ref); out.why.push(`no text after ${tried.length} Releases`); }
+  else { out.verdict = 'hard'; out.inferred = extent === 'teaser' && !(isShort(ref) && out.declaredFree === false); out.why.push(`no text after ${tried.length} Releases`); }
   out.why.push(firstBlocked.reason);
   return out;
 }

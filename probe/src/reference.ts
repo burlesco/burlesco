@@ -30,8 +30,12 @@ export const declaredFree = (r: Read): boolean | null => r.raw.free ?? r.rendere
 export const isShort = ({ words, declared }: Reference) => declared !== null && declared > words * 1.5 + 50;
 /** No teaser is this long: this much visible text is the article. */
 const LONG = 500;
-/** Whether the reference is known to be the whole article, by its length alone. */
-export const isWhole = (ref: Reference) => !isShort(ref) && (ref.declared !== null || ref.words >= LONG);
+/**
+ * Whether the reference is known to be the whole article, by its length alone.
+ * Publications often declare more words than an article has, so one declared as
+ * free may fall further short.
+ */
+export const isWhole = (ref: Reference, free = false) => ref.declared === null ? ref.words >= LONG : free ? !isShort(ref) : ref.words >= ref.declared * 0.85;
 export const isLong = (ref: Reference) => ref.words >= LONG;
 
 /** Paragraphs repeated across different articles are furniture, not article text. */

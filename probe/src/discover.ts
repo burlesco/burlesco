@@ -1,5 +1,6 @@
 // Finds recent articles from a homepage URL alone: news sitemap, then RSS,
 // then links on the homepage.
+import { genreOf, isOpinionSection } from './genre.ts';
 import { movedHost, plainHost } from './hosts.ts';
 import type { Genre } from './types.ts';
 
@@ -14,11 +15,7 @@ export const httpGet: Fetch = async url => {
   } catch { return null; }
 };
 
-const OPINION = /^(opiniao|opini[oó]n|opinion|opinie|colunas?|colunistas?|blogs?|editoriais|editorial|cronicas?|(opiniao|colunas?|blogs?)-[\w-]+|ponto-de-vista)$/i;
 const NOT_ARTICLE = /\/(web-?stories|videos?|podcasts?|programas|galerias?|fotos?|fotogaleria|ao-vivo|live|tags?|autor(es)?|author|newsletters?|infograficos?|especia(l|is)|assine|assinatura|login|busca|search)(\/|$)|\.(png|jpe?g|gif|svg|webp|ico|css|js|xml|json|pdf|mp4)$/i;
-
-/** Judged by the sections in the address; the last part is the article's own title. */
-export const genreOf = (url: string): Genre => new URL(url).pathname.split('/').filter(Boolean).slice(0, -1).some(s => OPINION.test(s)) ? 'opinion' : 'news';
 
 /** Does the address look like one article, rather than a section, a video or a gallery? */
 export function looksLikeArticle(url: string): boolean {
@@ -98,7 +95,7 @@ export async function discover(home: string, want: number, get: Fetch = httpGet,
       trail.push(`homepage: ${found.size - before} more`);
       // Opinion is often missing from feeds, so open its section page if one is linked.
       if (have('opinion') < want) {
-        const section = links.map(l => { try { return new URL(l, home); } catch { return null; } }).find(u => u && within(u.hostname, own) && /^\/(opiniao|opinion|opinie|colunistas|colunas|blogs)\/?$/i.test(u.pathname));
+        const section = links.map(l => { try { return new URL(l, home); } catch { return null; } }).find(u => u && within(u.hostname, own) && isOpinionSection(u.href));
         const r = section ? await get(section.href) : null;
         if (r && section) { const n = found.size; for (const m of r.text.matchAll(/href=["']([^"'#]+)["']/g)) add(decode(m[1]), null); trail.push(`section ${section.pathname}: ${found.size - n} more`); }
       }

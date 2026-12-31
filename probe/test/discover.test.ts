@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { discover, genreOf, looksLikeArticle } from '../src/discover.ts';
+import { discover, looksLikeArticle } from '../src/discover.ts';
+import { genreOf, namesOpinion } from '../src/genre.ts';
 
 const web = (pages: Record<string, string>) => async (url: string) => url in pages ? { text: pages[url], url } : null;
 const entry = (loc: string, date: string) => `<url><loc>${loc}</loc><news:news><news:publication_date>${date}</news:publication_date></news:news></url>`;
@@ -35,8 +36,11 @@ test('sections, stories and galleries are not articles', () => {
   for (const path of ['/politica/', '/webstories/politica/2026/10/quem-foi-fulano-de-tal/', '/videos/veja-o-gol-da-final', '/politica/blog-do-fulano/'])
     assert.equal(looksLikeArticle('https://j.com' + path), false, path);
   assert.equal(looksLikeArticle('https://j.com/politica/2026/10/texto.shtml'), true);
-  for (const path of ['colunas/fulano/2026/10/texto.shtml', 'blog-do-fulano/um-dois-tres', 'opiniao-e-analise/artigos/um-dois-tres']) assert.equal(genreOf(`https://j.com/${path}`), 'opinion', path);
+  for (const path of ['colunas/fulano/2026/10/texto.shtml', 'blog-do-fulano/um-dois-tres', 'opiniao-e-analise/artigos/um-dois-tres', 'columnistas/fulano/uno-dos-tres']) assert.equal(genreOf(`https://j.com/${path}`), 'opinion', path);
   for (const path of ['artigo/economia-cresce-de-novo', 'economia/colunas-de-som-ficam-mais-caras', 'cidade/blogs-ajudam-a-achar-emprego']) assert.equal(genreOf(`https://j.com/${path}`), 'news', path);
+  assert.equal(genreOf('https://blogs.j.com/fulano/um-dois-tres'), 'opinion');
+  for (const name of ['Opinião', 'OpinionNewsArticle', 'Colunistas', 'Ponto de vista', 'Crônicas']) assert.ok(namesOpinion(name), name);
+  for (const name of ['Economia', 'NewsArticle', 'Editoria de Cidades']) assert.ok(!namesOpinion(name), name);
 });
 
 test('a Publication whose homepage redirects is followed to its new address', async () => {

@@ -11,7 +11,7 @@ npm run compare -- results/<run> results/<run> # what two runs agree on, offline
 npm test                                       # local pages whose Paywalls are known
 ```
 
-It needs Firefox, and Node 22.18 or newer. Set `FIREFOX_PATH` if Firefox isn't in its usual place. A run takes several minutes per Publication, headless and muted. `--headed` shows the browser, `--articles` and `--sequence` set how many articles to open, and `--parallel` sets how many Publications to visit at once.
+It needs Firefox, and Node 22.18 or newer. Set `FIREFOX_PATH` if Firefox isn't in its usual place. A run takes several minutes per Publication, headless and muted. `--headed` shows the browser, `--articles` and `--sequence` set how many articles to open, `--parallel` sets how many Publications to visit at once, and `--out` sets where to save the run.
 
 ## What it reports
 
@@ -44,15 +44,16 @@ To be surer of an answer, run the probe twice and compare. Whatever the two runs
 
 A visit only records evidence: the HTML, page data, what was visible, prompts, screenshots. The judgement comes afterwards, by comparing the text a reader could see with the fullest copy of the same article that any visit received.
 
-A subscription prompt alone proves nothing, since open articles have them too. When a prompt follows text the reader can see in full, the probe needs to know whether that text is the whole article. It is when its length matches the one the page declares, or when it has 500 words or more. It is a teaser when the page declares a much longer text, or when it has fewer than 100 words and is declared as paid; that last case is noted, and lowers the confidence. Otherwise the verdict is *inconclusive*, even if the same prompt also appears beside whole articles. The same goes for fewer than 500 words that are covered, clipped, blurred or faded: what is under the Paywall may be only a teaser.
+A subscription prompt alone proves nothing, since open articles have them too. When a prompt follows text the reader can see in full, the probe needs to know whether that text is the whole article. It is when its length matches the one the page declares, or when it has 500 words or more. It is a teaser when the page declares a much longer text, unless it also declares the article as free, or when it has fewer than 100 words and is declared as paid. Unless the article is declared as paid and also declares a longer text, the report notes this and lowers its confidence. Otherwise the verdict is *inconclusive*, even if the same prompt also appears beside whole articles. The same goes for fewer than 500 words that are covered, clipped, blurred or faded: what is under the Paywall may be only a teaser.
 
 When something else gets in the way (a Consent wall, a Bot wall, a page that isn't an article), the verdict is *inconclusive*, not a guess.
 
 ## Limits
 
 - An Allowance counted per IP address may already be used up when the run starts. If the prompt says so, the report does too; its size then needs another network or another day.
+- Where a new session is enough to read the text, the other Releases aren't tried, and the report says so.
 - An Allowance larger than `--sequence` isn't reached, and looks like no Paywall. Nor is one the server counts, when the whole run opens fewer articles than it allows. If the pages load a Paywall vendor or declare articles as paid, the report says so and lowers its confidence.
-- *Every article* means every article visited, normally twice `--articles`. A Publication that leaves only a few open may look the same.
+- *Every article* means every article visited, normally twice `--articles`. A Publication that leaves only a few open may look the same. With fewer than 8 blocked articles the confidence is never high.
 - Text that a script removed, leaving only a prompt that whole articles show too, is *inconclusive*: that prompt may be an ad.
 - *Hard* means that no Release tried here worked. An endpoint that serves the full text to a request the page never makes would go unnoticed.
 - A teaser of 500 words or more, on a Publication that doesn't declare its articles' length, is taken for the whole article.
@@ -64,7 +65,7 @@ When something else gets in the way (a Consent wall, a Bot wall, a page that isn
 
 Add the situation to `test/site.ts` as a page with a known answer, see the test fail, then fix it. Situations that are hard to stage in a browser go in `test/judge.test.ts` as made-up visits.
 
-- `src/discover.ts` finds articles; `src/experiment.ts` decides which visits to make
+- `src/discover.ts` finds articles and `src/genre.ts` tells news from opinion; `src/experiment.ts` decides which visits to make
 - `src/browser.ts` and `src/page.ts` make one visit
 - `src/text.ts` and `src/page-data.ts` get article text out of HTML and data; `src/reference.ts` picks the fullest copy
 - `src/judge-visit.ts`, `src/judge-article.ts` and `src/judge-genre.ts` judge, each from the findings of the one before; `src/analyse.ts` runs them

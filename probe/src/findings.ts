@@ -14,6 +14,8 @@ export type Problem = 'error' | 'http' | 'bot-wall' | 'homepage' | 'empty' | 'co
   | 'unexplained'; // text missing, with nothing asking for payment
 
 export type VisitFinding = {
+  /** The Genre whose candidates this visit was made for. One reader opens those in a row, whatever Genre each turns out to be. */
+  reader: Genre;
   id: string; condition: Condition; position: number; order: number;
   /** `unclear`: all the known text was there, but a prompt followed it and nothing says whether there is more. */
   outcome: 'readable' | 'blocked' | 'unclear' | 'unusable';
@@ -38,7 +40,7 @@ export type ArticleFinding = {
   movedTo: string | null;
   /** Blocked for good after being readable, even in new sessions. */
   serverCounts: boolean; needsReleases: boolean;
-  /** Hard, judging only by a declaration and a very short text. */
+  /** Hard, judging only by how short the text is: next to its declared length, or on an article declared as paid, but not both. */
   inferred: boolean;
   visits: VisitFinding[];
 };
@@ -79,15 +81,20 @@ export const countedWith = (genre: Genre, all: ArticleFinding[]) => {
   return lastNewRead(mine) ? mine : all;
 };
 /**
- * Were all the blocks of a Genre met after the last new article that opened?
- * Then a count kept by the server explains them as well as the articles
- * themselves do, even if articles already counted still open.
+ * Were the blocks of a Genre met after the last new article that opened? Then a
+ * count kept by the server explains them as well as the articles themselves do,
+ * even if articles already counted still open. "Some" is enough to doubt that
+ * every article is paid; "all", to doubt that any is.
  */
-export function mayBeCounted(genre: Genre, all: ArticleFinding[]): boolean {
-  const scope = countedWith(genre, all), last = lastNewRead(scope);
+export function mayBeCounted(genre: Genre, all: ArticleFinding[], which: 'all' | 'some' = 'all'): boolean {
+  const scope = countedWith(genre, all), last = Math.max(lastNewRead(scope), lastNewUnclear(scope));
   const blocked = all.filter(a => a.genre === genre && a.blockedWhen === 'always' && !isSpent(a));
-  return blocked.length > 0 && (last > 0 || scope.some(a => a.serverCounts || isSpent(a))) && blocked.every(a => isAfter(a, last));
+  const after = blocked.filter(a => isAfter(a, last)).length;
+  return after > 0 && (which === 'some' || after === blocked.length) && (last > 0 || scope.some(a => a.serverCounts || isSpent(a)));
 }
+/** An article that opened but may be only a teaser may have counted too. */
+const lastNewUnclear = (articles: ArticleFinding[]) =>
+  Math.max(0, ...articles.map(a => a.visits.filter(isReader).sort((x, y) => x.order - y.order).find(v => v.outcome !== 'unusable')).filter(v => v?.outcome === 'unclear').map(v => v!.order));
 const isAfter = (a: ArticleFinding, order: number) => a.visits.every(v => v.outcome !== 'blocked' || v.order > order);
 /** The prompt says the Allowance is used up, and no new article opened since. */
 export const ranOut = (a: ArticleFinding, all: ArticleFinding[]) => isSpent(a) && isAfter(a, lastNewRead(all.filter(b => b.genre === a.genre)));
