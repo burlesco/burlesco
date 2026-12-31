@@ -40,6 +40,8 @@ export const CASES: Record<string, Case> = {
   short: id => ({ body: article(id, ps(id, 4)) }),
   // Traps: none of these keep text from the reader.
   'open-banner': id => ({ body: `<header><a>Assine</a> <a>Já é assinante? Entre com sua conta</a></header>${article(id)}<section style="height:220px;padding:20px">Assine nossa newsletter e receba conteúdo exclusivo para assinantes toda manhã.</section>` }),
+  // Declares every article as paid, and sells electronic signatures below them.
+  'open-mislabelled': id => ({ body: `${article(id)}<section style="height:260px;padding:20px"><p>Assinatura digital: o que é e como fazer. Compare as melhores plataformas de assinatura eletrônica de 2026.</p></section><section style="height:260px;padding:20px"><p>Assine documentos pelo celular em segundos. Patrocinado por Assina Fácil</p></section>`, ld: { isAccessibleForFree: false } }),
   'open-newsletter': id => ({ body: `${article(id)}<div id="nl" style="position:fixed;inset:0;background:#000c"><div style="background:#fff;margin:150px;padding:50px"><p>Receba as notícias do dia na sua caixa de entrada, sem custo nenhum.</p><button aria-label="Fechar" onclick="document.getElementById('nl').remove()">×</button></div></div>` }),
   'open-consent': id => ({ body: `${article(id)}<div id="ck" style="position:fixed;inset:0;background:#fff;padding:150px"><p>Usamos cookies para melhorar a sua experiência. Leia a política de privacidade.</p><button onclick="document.getElementById('ck').remove()">Aceitar todos</button></div>` }),
   'open-expander': id => ({ body: `${article(id).replace('id="text"', 'id="text" style="max-height:300px;overflow:hidden"')}<button onclick="document.getElementById('text').style.maxHeight='none';this.remove()">Leia mais</button>` }),

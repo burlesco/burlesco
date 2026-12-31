@@ -2,7 +2,7 @@
 //
 // Every judgement is a comparison between visits to the same article, against
 // one reference text: the fullest copy of the article any visit received.
-import { REGISTER } from './page.ts';
+import { PAY, REGISTER } from './page.ts';
 import { articleInData, readPage, runs, runSet, share, tokens, wordCount, type PageFacts } from './text.ts';
 import { RELEASES, type Asks, type BlockState, type Concealment, type Condition, type Genre, type Moment, type Prompt, type Verdict, type Visit } from './types.ts';
 import { vendorsOf } from './vendors.ts';
@@ -77,6 +77,9 @@ export function unusable(v: Visit): string | null {
   return null;
 }
 
+const ASKING = new RegExp(`${PAY}|${REGISTER}`, 'i');
+/** A sponsored link isn't a prompt, even one that sells electronic signatures ("assinatura digital"). */
+const isAd = (p: Prompt) => (!p.overlay && /\bpatrocinad[oa]\b|\bsponsored\b/i.test(p.text)) || (p.text.length < 600 && !ASKING.test(p.text));
 const signature = (p: Prompt) => tokens(p.text).slice(0, 12).join(' ');
 
 /** Paragraphs repeated across different articles are furniture, not article text. */
@@ -166,7 +169,7 @@ function judgeVisit(r: Read, ref: string[], refWords: number, declared: number |
   // With text missing, a prompt anywhere past the start may have replaced it: a
   // stray line of the article further down doesn't mean the text continues.
   const from = cutOff ? Math.min(stops, ...placed.filter(b => b.state === 'visible').map(b => b.y)) : stops;
-  const prompt = c.prompts.filter(p => !promos.has(signature(p)) && (p.overlay || (p.y >= from - 200 && p.y <= ends + 1500)))
+  const prompt = c.prompts.filter(p => !isAd(p) && !promos.has(signature(p)) && (p.overlay || (p.y >= from - 200 && p.y <= ends + 1500)))
     .sort((a, b) => Number(b.overlay) - Number(a.overlay) || b.area - a.area)[0] ?? null;
   const out = { ...base, readable, inDocument, inData, states, prompt };
 

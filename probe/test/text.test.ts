@@ -20,6 +20,10 @@ test('finds article text a Paywall hides in the document', () => {
 test('reads isAccessibleForFree however it is written', () => {
   const page = (v: string) => readPage(`<html><head><script type="application/ld+json">{"@graph":[{"@type":"NewsArticle","isAccessibleForFree":${v}}]}</script></head><body><p>x</p></body></html>`, 'https://j.com/a').free;
   assert.deepEqual(['true', '"False"', 'false', '"True"'].map(page), [true, false, false, true]);
+  const tag = (t: string) => readPage(`<html><head>${t}</head><body><p>x</p></body></html>`, 'https://j.com/a').free;
+  assert.equal(tag('<meta itemprop="isAccessibleForFree" content="false">'), false);
+  assert.equal(tag('<meta property="article:content_tier" content="locked">'), false);
+  assert.equal(tag('<meta property="article:content_tier" content="metered">'), null);
 });
 
 test('a list of related stories is not the article', () => {

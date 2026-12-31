@@ -2,7 +2,7 @@
 // to the browser as source text.
 import type { Capture, Sample } from './types.ts';
 
-export const PAY = String.raw`assin(?:e|ar|ante|atura)\b|exclusiv[oa]s? para|subscri(?:be|ber|ption)|suscr[ií]b|suscriptor|suscripci|prenumer|subskryp|dost[eę]p do|j[áa] (?:é|sou) assinante|limite de (?:mat[ée]rias|leitura|artigos|not[íi]cias|acessos)|free articles?|continue reading|keep reading|members? only`;
+export const PAY = String.raw`assin(?:e|ar|ante)\b|assinatura\b(?! (?:digital|eletr[ôo]nica))|exclusiv[oa]s? para|subscri(?:be|ber|ption)|suscr[ií]b|suscriptor|suscripci|prenumer|subskryp|dost[eę]p do|j[áa] (?:é|sou) assinante|limite de (?:mat[ée]rias|leitura|artigos|not[íi]cias|acessos)|free articles?|continue reading|keep reading|members? only`;
 export const REGISTER = String.raw`cadastr|crie (?:a )?(?:sua )?conta|fa[çc]a (?:o )?(?:seu )?login|entre (?:com|na) sua conta|registe-se|registre-se|create (?:a |your )?(?:free )?account|register (?:to|for|now|free)|sign (?:in|up) to|log in to|reg[íi]strate|inicia sesi[óo]n|zaloguj|zarejestruj`;
 
 /** Everything a reader could see, block by block, with what hides each one. */

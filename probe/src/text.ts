@@ -73,7 +73,11 @@ export function readPage(html: string, url: string): PageFacts {
   const typesOf = (n: any) => [n['@type'] ?? []].flat().map(String);
   const main = nodes.find(n => typesOf(n).some(t => /Article|Posting|Report|Review|Analysis/i.test(t)));
   const types = main ? typesOf(main) : [];
-  const free = asBool(main?.isAccessibleForFree ?? nodes.find(n => 'isAccessibleForFree' in n)?.isAccessibleForFree);
+  const micro = document.querySelector('[itemprop="isAccessibleForFree"]');
+  const tier = meta('article:content_tier').toLowerCase();
+  const free = asBool(main?.isAccessibleForFree ?? nodes.find(n => 'isAccessibleForFree' in n)?.isAccessibleForFree)
+    ?? asBool(micro?.getAttribute('content') || micro?.textContent?.trim())
+    ?? (tier === 'locked' ? false : tier === 'free' ? true : null);
 
   for (const el of document.querySelectorAll('script,style,noscript,template,iframe,svg,button,form,nav,.twitter-tweet,.instagram-media,.tiktok-embed,.bluesky-embed')) el.remove();
   // Text a Paywall hides is still text that arrived; Readability would skip it.
