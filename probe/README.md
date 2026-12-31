@@ -34,7 +34,7 @@ Each run is saved in `results/`, which Git ignores: `report.md`, plus a `finding
 1. **Find articles** in the news sitemap, the feeds and the homepage, recent ones first, taking turns between sections.
 2. **Visit** each one as a first-time reader, in a new session. Then one reader opens articles in a row, to find an Allowance.
 3. **Repeat** every block in a new session. That separates a paid article from a used-up Allowance, and catches Paywalls that come and go.
-4. **Try the Releases** where the text never arrived. The verdict is *hard* only after they all fail.
+4. **Try the Releases** where the text never arrived. The verdict is *hard* only when at least three of them gave a usable page and none had the text.
 
 A visit only records evidence: the HTML, page data, what was visible, prompts, screenshots. The judgement comes afterwards, by comparing the text a reader could see with the fullest copy of the same article that any visit received. A subscription prompt alone proves nothing, since open articles have them too.
 
@@ -43,6 +43,7 @@ When something else gets in the way (a Consent wall, a Bot wall, a page that isn
 ## Limits
 
 - An Allowance counted per IP address may already be used up when the run starts. If the prompt says so, the report does too; its size then needs another network or another day.
+- An Allowance larger than `--sequence` isn't reached, and looks like no Paywall. If the pages load a Paywall vendor or declare articles as paid, the report says so and lowers its confidence.
 - *Hard* means that no Release tried here worked. An endpoint that serves the full text to a request the page never makes would go unnoticed.
 - Only full page loads are tested, not articles opened by clicking inside a single-page site.
 

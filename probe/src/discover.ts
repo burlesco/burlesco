@@ -29,6 +29,7 @@ export function looksLikeArticle(url: string): boolean {
 const decode = (s: string) => s.replace(/<!\[CDATA\[|\]\]>/g, '').replace(/&amp;/g, '&').trim();
 const tag = (xml: string, name: string) => { const m = xml.match(new RegExp(`<${name}[^>]*>([\\s\\S]*?)</${name}>`)); return m ? decode(m[1]) : null; };
 
+const within = (host: string, domain: string) => host === domain || host.endsWith('.' + domain);
 const DAY = 86_400_000;
 
 /** Takes turns between sections, so that one busy section or blog doesn't fill the sample. */
@@ -47,7 +48,7 @@ export async function discover(home: string, want: number, get: Fetch = httpGet,
     try {
       const u = new URL(url!, home);
       u.hash = '';
-      if (!u.hostname.endsWith(own) && !own.endsWith(u.hostname.replace(/^www\d?\./, ''))) return;
+      if (!within(u.hostname, own) && !within(own, u.hostname.replace(/^www\d?\./, ''))) return;
       if (looksLikeArticle(u.href) && !found.has(u.href)) found.set(u.href, { url: u.href, published, genre: genreOf(u.href) });
     } catch { /* not a URL */ }
   };
@@ -89,7 +90,7 @@ export async function discover(home: string, want: number, get: Fetch = httpGet,
       trail.push(`homepage: ${found.size - before} more`);
       // Opinion is often missing from feeds, so open its section page if one is linked.
       if (have('opinion') < want) {
-        const section = links.map(l => { try { return new URL(l, home); } catch { return null; } }).find(u => u && u.hostname.endsWith(own) && /^\/(opiniao|opinion|opinie|colunistas|colunas|blogs)\/?$/i.test(u.pathname));
+        const section = links.map(l => { try { return new URL(l, home); } catch { return null; } }).find(u => u && within(u.hostname, own) && /^\/(opiniao|opinion|opinie|colunistas|colunas|blogs)\/?$/i.test(u.pathname));
         const r = section ? await get(section.href) : null;
         if (r && section) { const n = found.size; for (const m of r.text.matchAll(/href=["']([^"'#]+)["']/g)) add(decode(m[1]), null); trail.push(`section ${section.pathname}: ${found.size - n} more`); }
       }

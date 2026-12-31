@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { probe, together } from './support.ts';
 
 describe('no Paywall', together, () => {
-  for (const kind of ['open', 'short', 'open-banner', 'open-newsletter', 'open-consent', 'open-expander', 'open-ads', 'open-gaps', 'open-promos', 'open-mislabelled']) {
+  for (const kind of ['open', 'short', 'open-banner', 'open-newsletter', 'open-consent', 'open-expander', 'open-ads', 'open-gaps', 'open-promos']) {
     test(kind, async () => {
       const news = await probe(kind);
       assert.equal(news.paywall, 'no', JSON.stringify(news));
@@ -12,4 +12,11 @@ describe('no Paywall', together, () => {
       assert.equal(news.confidence, 'high');
     });
   }
+  test('declared as paid but readable: open, with the doubt reported', async () => {
+    const news = await probe('open-mislabelled');
+    assert.equal(news.paywall, 'no', JSON.stringify(news));
+    assert.equal(news.mix.open, news.articles, JSON.stringify(news));
+    assert.equal(news.confidence, 'medium');
+    assert.match(news.notes.join(), /Allowance larger than the 5 article/);
+  });
 });

@@ -336,7 +336,11 @@ function judgeGenre(genre: Genre, all: ArticleFinding[]): GenreFinding {
   const paywall = paywalled.length ? 'yes' : judged.length >= 3 ? 'no' : 'unknown';
   const settled = judged.length / Math.max(1, mine.length);
   const prompted = paywalled.filter(a => a.promptText).length;
-  const confidence = judged.length >= 3 && settled >= 0.75 && !varies && !spent.length && (paywall === 'no' || prompted >= paywalled.length / 2) ? 'high' : judged.length >= 2 && settled >= 0.5 ? 'medium' : 'low';
+  // Nothing blocked, yet something says a Paywall exists: the Allowance may be
+  // larger than the articles opened in a row.
+  const hinted = paywall === 'no' && mine.some(a => a.vendors.length > 0 || a.declaredFree === false);
+  if (hinted) notes.push(`nothing was blocked, but the pages load a Paywall vendor or declare articles as paid: an Allowance larger than the ${allowance.atLeast} article(s) read in a row is possible`);
+  const confidence = judged.length >= 3 && settled >= 0.75 && !varies && !spent.length && !hinted && (paywall === 'no' || prompted >= paywalled.length / 2) ? 'high' : judged.length >= 2 && settled >= 0.5 ? 'medium' : 'low';
   return {
     genre, articles: mine.length, mix, paywall, kind: !paywalled.length ? null : soft === paywalled.length ? 'soft' : soft === 0 ? 'hard' : 'mixed',
     triggers, allowance, moments: [...new Set(paywalled.map(a => a.moment).filter(m => m !== null))],

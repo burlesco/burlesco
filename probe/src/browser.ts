@@ -234,7 +234,7 @@ export class Prober {
       // The default of 3 minutes would let one stuck command stall the run.
       protocolTimeout: 40_000,
       extraPrefsFirefox: {
-        // Keep pages in the background running at full speed: walls are drawn by timers.
+        // Keep pages in the background running at full speed: Paywalls are drawn by timers.
         'dom.timeout.enable_budget_throttling': false, 'dom.min_background_timeout_value': 4,
         'dom.timeout.throttling_delay': 0, 'dom.suspend_inactive.enabled': false,
         'browser.tabs.unloadOnLowMemory': false, 'media.autoplay.default': 5, 'media.autoplay.blocking_policy': 2,

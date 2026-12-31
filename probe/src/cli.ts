@@ -21,6 +21,12 @@ const { values, positionals } = parseArgs({
 });
 const known: Record<string, string> = JSON.parse(readFileSync(new URL('../publications.json', import.meta.url), 'utf8'));
 
+const count = (name: 'articles' | 'sequence' | 'parallel') => {
+  const n = Number(values[name]);
+  if (!Number.isInteger(n) || n < 1) throw new Error(`--${name} takes a whole number from 1 up, not "${values[name]}"`);
+  return n;
+};
+
 function write(dir: string, findings: PublicationFinding[]) {
   for (const f of findings) writeFileSync(join(dir, f.publication, 'findings.json'), JSON.stringify(f, null, 2));
   const text = findings.map(report).join('\n');
@@ -42,7 +48,10 @@ if (!positionals.length) {
     throw new Error(`Unknown Publication "${p}": give its homepage URL, or add it to publications.json`);
   });
   const dir = values.out ?? join('results', new Date().toISOString().slice(0, 19).replace(/:/g, '-'));
-  const plan = { ...DEFAULT_PLAN, articles: Number(values.articles), sequence: Number(values.sequence) };
+  const plan = { ...DEFAULT_PLAN, articles: count('articles'), sequence: count('sequence') };
+  const parallel = count('parallel');
+  // Old visits in there would be analysed together with the new ones.
+  if (existsSync(dir) && readdirSync(dir).length) throw new Error(`${dir} already holds a run: choose another --out`);
   const findings: PublicationFinding[] = [];
   const work = async () => {
     for (let t = targets.shift(); t; t = targets.shift()) {
@@ -63,6 +72,6 @@ if (!positionals.length) {
       findings.push(analyse(name, visits));
     }
   };
-  await Promise.all(Array.from({ length: Number(values.parallel) }, work));
+  await Promise.all(Array.from({ length: parallel }, work));
   write(dir, findings);
 }

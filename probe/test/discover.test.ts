@@ -16,7 +16,7 @@ test('reads the news sitemap named in robots.txt, newest first', async () => {
 
 test('falls back to homepage links and the opinion section', async () => {
   const { articles } = await discover('https://www.jornal.com.br/', 1, web({
-    'https://www.jornal.com.br/': '<a href="/politica/camara-aprova-novo-texto">x</a><a href="/opiniao/">Opinião</a><a href="https://outro.com/uma-noticia-de-fora-daqui">y</a>',
+    'https://www.jornal.com.br/': '<a href="/politica/camara-aprova-novo-texto">x</a><a href="/opiniao/">Opinião</a><a href="https://outro.com/uma-noticia-de-fora-daqui">y</a><a href="https://outrojornal.com.br/uma-noticia-de-fora-daqui">y</a>',
     'https://www.jornal.com.br/opiniao/': '<a href="/opiniao/uma-coluna-sobre-juros">z</a>',
   }));
   assert.deepEqual(articles.map(a => new URL(a.url).pathname).sort(), ['/opiniao/uma-coluna-sobre-juros', '/politica/camara-aprova-novo-texto']);
