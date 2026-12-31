@@ -209,7 +209,11 @@ function judgeArticle(reads: Read[], common: Set<string>, promos: Set<string>): 
   const sections = `${first.raw.section} ${first.raw.types.join(' ')}`;
   const genre: Genre = /opini[aãoó]|\bcolun|editorial|\bblogs?\b/i.test(sections) ? 'opinion' : first.visit.genre;
 
-  const asReader = visits.filter(v => v.condition === 'fresh' || v.condition === 'sequence');
+  const isReader = (v: VisitFinding) => v.condition === 'fresh' || v.condition === 'sequence';
+  const asReader = visits.filter(isReader);
+  // Once a reader has seen the same text with no prompt, a prompt beside all of it is only an ad.
+  if (asReader.some(v => v.outcome === 'readable')) for (const v of visits)
+    if (v.reason === TEASER && v.readable >= READABLE) Object.assign(v, { outcome: 'readable', reason: 'all text readable', prompt: null, moment: null });
   const used = asReader.filter(v => v.outcome !== 'unusable');
   const blocked = used.filter(v => v.outcome === 'blocked');
   const fresh = used.filter(isFirstVisit);
@@ -239,9 +243,10 @@ function judgeArticle(reads: Read[], common: Set<string>, promos: Set<string>): 
   // Text that arrived in any visit, shown or not, was within a browser's reach.
   // But a Paywall drawn over a teaser hides where the teaser stops. A brief text
   // is the whole article only if its length says so, or some visit showed it
-  // with no prompt after it.
+  // with no prompt after it. If it is declared as paid that takes a reader's
+  // visit, since a Release may have removed the prompt and left the teaser.
   const isTeaser = (v: VisitFinding) => v.reason === TEASER || v.reason === SHORT;
-  const doubtful = words < BRIEF && !(declared && declared <= words * 1.5 + 50) && !visits.some(v => v.outcome === 'readable');
+  const doubtful = words < BRIEF && !(declared && declared <= words * 1.5 + 50) && !visits.some(v => v.outcome === 'readable' && (isReader(v) || out.declaredFree !== false));
   const teaserOnly = blocked.every(isTeaser) || (doubtful && visits.some(isTeaser));
   const arrived = !teaserOnly && !doubtful && words >= 60 && visits.some(v => v.outcome !== 'unusable' && Math.max(v.readable, v.inDocument, v.inData) >= DELIVERED);
   if (!arrived) { /* nothing to conceal */ } else if (concealed >= 0.1 && concealed >= absent) { out.concealment = 'overlay'; out.concealedBy = [...byState]; }

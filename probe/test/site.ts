@@ -46,6 +46,8 @@ export const CASES: Record<string, Case> = {
   'open-consent': id => ({ body: `${article(id)}<div id="ck" style="position:fixed;inset:0;background:#fff;padding:150px"><p>Usamos cookies para melhorar a sua experiência. Leia a política de privacidade.</p><button onclick="document.getElementById('ck').remove()">Aceitar todos</button></div>` }),
   'open-expander': id => ({ body: `${article(id).replace('id="text"', 'id="text" style="max-height:300px;overflow:hidden"')}<button onclick="document.getElementById('text').style.maxHeight='none';this.remove()">Leia mais</button>` }),
   'open-promos': id => ({ body: article(id) + promo(1) + inShadow(promo(2)) }),
+  // From the third article on, a large banner that covers nothing the reader can't scroll away from it.
+  'open-brief-banner': id => ({ body: `${article(id, ps(id, 3))}<div style="height:900px"></div><script>${count('cookie')} if (n > 2) document.body.insertAdjacentHTML('beforeend', ${JSON.stringify(`<div style="position:fixed;bottom:0;left:0;right:0;height:35%;background:#44c">${OFFER}</div>`)});</script>` }),
   // Nothing can be concluded from these.
   'stuck-consent': id => ({ body: `${article(id)}<div style="position:fixed;inset:0;background:#fff;padding:150px"><p>Usamos cookies e dados pessoais. Configure a sua privacidade para seguir.</p><button>Gerenciar opções</button></div>` }),
   bot: () => ({ status: 403, body: '<title>Just a moment...</title><p>Verify you are human</p>' }),
@@ -77,6 +79,8 @@ export const CASES: Record<string, Case> = {
   'hard-overlaid': id => ({ body: `${article(id, ps(id, 2))}${INLINE}<script src="/static/paywall-modal.js"></script>`, ld: { isAccessibleForFree: false } }),
   // The same script over a brief that is all there, and an offer nothing can lift off one.
   'brief-overlaid': id => ({ body: `${article(id, ps(id, 3))}<script src="/static/paywall-modal.js"></script>` }),
+  // Only a teaser arrives, and blocking the script takes away the one sign of it.
+  'teaser-unmarked': id => ({ body: `${article(id, ps(id, 3))}<script src="/static/paywall-modal.js"></script>`, ld: { isAccessibleForFree: false } }),
   'brief-unclear': id => ({ body: article(id, ps(id, 3)) + MODAL }),
   // Allowances of three articles, counted in different places.
   'meter-cookie': id => ({ body: `${article(id)}<script>${count('cookie')} if (n > 3) { ${removeText} }</script>` }),
