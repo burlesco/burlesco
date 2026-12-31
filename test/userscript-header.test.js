@@ -62,13 +62,13 @@ const gamma = {
   firefox: { blockCookies: { urls: ['*://gamma.org/*'] } },
 };
 
-test('@match lists every Site the userscript has Techniques for', async () => {
+test('@match lists every Publication the userscript has Techniques for', async () => {
   const h = await header([alpha, beta, gamma]);
   assert.deepEqual(h.all('match'),
     ['*://*.alpha.com/*', '*://alpha.net/*', '*://beta.org/*']);
 });
 
-// A Site the userscript only @matches: it has a userscript section but no
+// A Publication the userscript only @matches: it has a userscript section but no
 // Techniques (#422).
 const delta = {
   id: 'delta',
@@ -77,7 +77,7 @@ const delta = {
   userscript: {},
 };
 
-test('@match lists a Site whose userscript section is empty', async () => {
+test('@match lists a Publication whose userscript section is empty', async () => {
   const h = await header([beta, delta, gamma]);
   assert.deepEqual(h.all('match'), ['*://beta.org/*', '*://*.delta.co.uk/*']);
 });
@@ -99,7 +99,7 @@ test('a single @webRequest line carries every userscript request block', async (
   ]);
 });
 
-test('a request block shared by several Sites is in @webRequest once', async () => {
+test('a request block shared by several Publications is in @webRequest once', async () => {
   const shared = { urls: ['*://*.vendor.com/wall.js'] };
   const one = { id: 'one', name: 'One', matches: ['*://one.com/*'], blockRequests: [shared] };
   const two = { id: 'two', name: 'Two', matches: ['*://two.com/*'], blockRequests: [shared] };

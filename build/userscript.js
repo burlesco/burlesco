@@ -12,8 +12,8 @@ const LATEST =
 const NOTE = '// Atenção:      Caso algum site não funcione logo após a instalação, ' +
   'limpe o cache do navegador.';
 
-// A Site is in the userscript when it has Techniques there, or a userscript
-// section, even an empty one: that Site only gets its @match.
+// A Publication is in the userscript when it has Techniques there, or a userscript
+// section, even an empty one: that Publication only gets its @match.
 const inUserscript = rule =>
   rule.userscript !== undefined || hasTechniques(rule, 'userscript');
 
@@ -24,8 +24,8 @@ export function userscript(rules, { version }) {
   return [header(sites, version), ...blocks, ...helpers].join('\n\n') + '\n';
 }
 
-// One Site's page code, behind its host check. Start code runs as soon as
-// the script does, which is before the Site's own scripts (@run-at
+// One Publication's page code, behind its host check. Start code runs as soon as
+// the script does, which is before the Publication's own scripts (@run-at
 // document-start); idle code waits for the page.
 function siteBlock({ rule, techniques }) {
   const body = statementsAt(techniques, 'start');
@@ -64,7 +64,7 @@ function header(sites, version) {
 }
 
 // Tampermonkey selectors have no request types: a block covers every type.
-// A block several Sites share (a vendor's script) is listed once.
+// A block several Publications share (a vendor's script) is listed once.
 function webRequest(sites) {
   const items = sites.flatMap(s => s.techniques.blockRequests).flatMap(b =>
     b.urls.map(url => ({

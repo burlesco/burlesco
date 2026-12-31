@@ -2,8 +2,8 @@
 // translations, which has no paywall.
 //
 // *.uol.com.br also covers Folha and Crusoé. That's harmless while UOL has
-// no page code: its Techniques act on their own URLs, not on the Site.
-// Give UOL page code only together with a way to keep it off those Sites.
+// no page code: its Techniques act on their own URLs, not on the Publication.
+// Give UOL page code only together with a way to keep it off those Publications.
 export default {
   id: 'uol',
   name: 'UOL',

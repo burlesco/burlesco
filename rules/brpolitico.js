@@ -5,7 +5,7 @@ export default {
   matches: ['*://*.brpolitico.com.br/*'],
 
   firefox: {
-    // The Site's paywall is served by Estadão.
+    // The Publication's paywall is served by Estadão.
     blockRequests: [
       { urls: ['*://*.estadao.com.br/paywall/*'], types: ['xmlhttprequest'] },
     ],

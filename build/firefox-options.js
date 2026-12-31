@@ -2,8 +2,8 @@
 // options.js with toString(). Each one may call only the others.
 //
 // Choices are stored as today's extension stores them:
-//   browser.storage.local  { sites: { <Site id>: boolean } }
-// A Site with no stored choice is on.
+//   browser.storage.local  { sites: { <Publication id>: boolean } }
+// A Publication with no stored choice is on.
 
 export function switches() {
   return [...document.querySelectorAll('input[type=checkbox]')];

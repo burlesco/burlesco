@@ -3,9 +3,9 @@
 // userscript: burlesco/userscript src/burlesco.user.js (v14.2)
 //   - @webRequestItem https://paywall.nsctotal.com.br/behaviors (:91)
 //   - @webRequestItem dashboard.tinypass.com/xbuilder/experience/load* (:84)
-//     and cdn.tinypass.com/api/tinypass.min.js (:88). They belong to no Site
+//     and cdn.tinypass.com/api/tinypass.min.js (:88). They belong to no Publication
 //     (2017 O Globo/tinypass era, dc9a471); userscript blocks are global, so
-//     the NSC Total Rule, the other tinypass Site, carries them. So do the
+//     the NSC Total Rule, the other tinypass Publication, carries them. So do the
 //     resource-host @match lines api|cdn|dashboard.tinypass.com (:40-42).
 //   - no page code
 // firefox: burlesco/burlesco src/ (v14.0)

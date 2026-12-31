@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { build } from '../build/index.js';
 
-// The table's rows, as { Site: { userscript, firefox } } cell text.
+// The table's rows, as { Publication: { userscript, firefox } } cell text.
 async function table(rules) {
   const files = await build(rules);
   const text = files['COMPATIBILITY.md'];
@@ -12,9 +12,9 @@ async function table(rules) {
   const [head, rule, ...rows] = lines.map(l =>
     l.slice(1, -1).split('|').map(c => c.trim()));
   assert.match(rule.join(''), /^[-: ]+$/);
-  assert.deepEqual(head, ['Site', 'Userscript', 'Firefox']);
-  return { text, rows: Object.fromEntries(rows.map(([site, userscript, firefox]) =>
-    [site, { userscript, firefox }])) };
+  assert.deepEqual(head, ['Publication', 'Userscript', 'Firefox']);
+  return { text, rows: Object.fromEntries(rows.map(([publication, userscript, firefox]) =>
+    [publication, { userscript, firefox }])) };
 }
 
 const alpha = {
@@ -41,14 +41,14 @@ const beta = {
 
 const gamma = { id: 'gamma', name: 'Gamma', matches: ['*://gamma.org/*'] };
 
-test('each Site has a row listing its Techniques on each Target', async () => {
+test('each Publication has a row listing its Techniques on each Target', async () => {
   const { rows } = await table([beta, alpha, gamma]);
   assert.deepEqual(Object.keys(rows), ['Alpha', 'Beta', 'Gamma']);
   assert.equal(rows.Alpha.firefox, '`blockRequests`, `blockCookies`, `removeElements`');
   assert.equal(rows.Beta.userscript, '`siteIdle`');
 });
 
-test('a Target with no Techniques for a Site shows as none', async () => {
+test('a Target with no Techniques for a Publication shows as none', async () => {
   const { rows } = await table([beta, gamma]);
   assert.equal(rows.Beta.firefox, 'none');
   assert.deepEqual(rows.Gamma, { userscript: 'none', firefox: 'none' });
@@ -61,7 +61,7 @@ test('userscript request blocking carries the Tampermonkey 5.2+ on Chrome warnin
   assert.match(text, /^\[\^chrome\]: .*Tampermonkey 5\.2\+.*Chrome/m);
 });
 
-test('the warning is left out when no Site blocks requests on the userscript', async () => {
+test('the warning is left out when no Publication blocks requests on the userscript', async () => {
   const { text } = await table([beta, gamma]);
   assert.doesNotMatch(text, /\[\^chrome\]/);
 });

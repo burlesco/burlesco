@@ -78,9 +78,9 @@ test('host permissions cover every URL a Firefox network Technique uses, once', 
   }
 });
 
-// Requests a Site's own pages start, including those its page code makes,
-// keep the permission today's extension gives them for the whole Site.
-test('host permissions also cover the pages of every Site with Firefox Techniques', async () => {
+// Requests a Publication's own pages start, including those its page code makes,
+// keep the permission today's extension gives them for the whole Publication.
+test('host permissions also cover the pages of every Publication with Firefox Techniques', async () => {
   const pageOnly = {
     id: 'pageonly',
     name: 'Page Only',

@@ -66,9 +66,9 @@ function manifest(sites, content, version) {
   };
 }
 
-// Every URL a network Technique acts on, plus the pages of each Site with
+// Every URL a network Technique acts on, plus the pages of each Publication with
 // any Firefox Technique, so requests those pages start (page code's own
-// fetches too) keep the whole-Site permission today's extension gives them.
+// fetches too) keep the whole-Publication permission today's extension gives them.
 // Exceptions sit inside those URLs.
 function hostPermissions(sites) {
   const urls = sites.flatMap(({ rule, techniques }) => {
@@ -79,7 +79,7 @@ function hostPermissions(sites) {
   return unique(urls).sort();
 }
 
-// The network Techniques as data, keyed by Site id, then the engine that
+// The network Techniques as data, keyed by Publication id, then the engine that
 // carries them out.
 function background(sites) {
   const network = {};
@@ -97,12 +97,12 @@ function background(sites) {
   ].join('\n\n') + '\n';
 }
 
-// The Sites with something to run at this moment, and what that is.
+// The Publications with something to run at this moment, and what that is.
 const sitesAt = (sites, moment) => sites
   .map(({ rule, techniques }) => ({ rule, statements: statementsAt(techniques, moment) }))
   .filter(s => s.statements.length);
 
-// Each Site's code runs unless it is switched off in the options page. The
+// Each Publication's code runs unless it is switched off in the options page. The
 // choices are read first, as today's extension does.
 function contentScript(sites) {
   const bySite = sites.map(s =>
@@ -116,7 +116,7 @@ function contentScript(sites) {
   ].join('\n\n') + '\n';
 }
 
-// One switch per Site, named as people know it, in alphabetical order.
+// One switch per Publication, named as people know it, in alphabetical order.
 function optionsPage(rules) {
   const items = byName(rules).map(rule =>
     `      <li><input type="checkbox" id="${rule.id}" checked>` +

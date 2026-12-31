@@ -1,4 +1,4 @@
-// Loads every Rule from the rules directory: one module per Site, named
+// Loads every Rule from the rules directory: one module per Publication, named
 // after its id. Subdirectories (rules/shared/) hold code Rules import and
 // are not Rules themselves.
 import { readdir } from 'node:fs/promises';

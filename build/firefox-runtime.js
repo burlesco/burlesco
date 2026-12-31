@@ -1,6 +1,6 @@
 // The Firefox background's engine. These are real functions, copied into
 // background.js with toString(), next to the generated data they read:
-//   NETWORK    { <Site id>: { blockRequests, blockCookies, setRequestHeader } }
+//   NETWORK    { <Publication id>: { blockRequests, blockCookies, setRequestHeader } }
 //   REQUEST_TYPES  { <network Technique>: [request types] }, from the
 //              Technique descriptors in targets.js
 //   LISTENERS  [] of [event, listener], so the engine can be undone
@@ -8,8 +8,8 @@
 /* global NETWORK, REQUEST_TYPES, LISTENERS */
 import { matchPatternToRegExp } from './match-pattern.js';
 
-// Registers every Site's network Techniques. `sites` is the options page's
-// stored { <Site id>: boolean }; a Site set to false is skipped.
+// Registers every Publication's network Techniques. `sites` is the options page's
+// stored { <Publication id>: boolean }; a Publication set to false is skipped.
 export function applyNetwork(sites = {}) {
   const web = browser.webRequest;
   const without = (headers, name) =>
@@ -45,8 +45,8 @@ export function applyNetwork(sites = {}) {
   }
 }
 
-// The network Techniques this background carries, as data keyed by Site id:
-// { <Site id>: { blockRequests, blockCookies, setRequestHeader } }. Part of
+// The network Techniques this background carries, as data keyed by Publication id:
+// { <Publication id>: { blockRequests, blockCookies, setRequestHeader } }. Part of
 // the output's contract, for tests and for debugging from the console.
 export function networkTechniques() {
   return NETWORK;

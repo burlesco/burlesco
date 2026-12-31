@@ -10,7 +10,7 @@
 //     extd-acc.js?v=*
 //   - content.js INJECTION.exame (document_idle, injected <script>):
 //     ABRIL_CODE. It never ran: the host check was /exame\.com\.br/ and the
-//     Site is exame.com. With host checks generated from matches it now runs,
+//     Publication is exame.com. With host checks generated from matches it now runs,
 //     the intended side effect named in spec #415 (Out of Scope).
 export default {
   id: 'exame',
