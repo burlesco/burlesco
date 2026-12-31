@@ -14,13 +14,13 @@ test('share does not depend on how paragraphs are split', () => {
 test('finds article text a Paywall hides in the document', () => {
   const paras = prose('hidden', 10);
   const html = `<html><body><article>${paras.map((p, i) => `<p${i ? ' style="display:none"' : ''}>${p}</p>`).join('')}</article></body></html>`;
-  assert.ok(share(paras, runSet(readPage(html, 'https://j.com/a').article)) > 0.95);
+  assert.ok(share(paras, runSet(readPage(html).article)) > 0.95);
 });
 
 test('reads isAccessibleForFree however it is written', () => {
-  const page = (v: string) => readPage(`<html><head><script type="application/ld+json">{"@graph":[{"@type":"NewsArticle","isAccessibleForFree":${v}}]}</script></head><body><p>x</p></body></html>`, 'https://j.com/a').free;
+  const page = (v: string) => readPage(`<html><head><script type="application/ld+json">{"@graph":[{"@type":"NewsArticle","isAccessibleForFree":${v}}]}</script></head><body><p>x</p></body></html>`).free;
   assert.deepEqual(['true', '"False"', 'false', '"True"'].map(page), [true, false, false, true]);
-  const tag = (t: string) => readPage(`<html><head>${t}</head><body><p>x</p></body></html>`, 'https://j.com/a').free;
+  const tag = (t: string) => readPage(`<html><head>${t}</head><body><p>x</p></body></html>`).free;
   assert.equal(tag('<meta itemprop="isAccessibleForFree" content="false">'), false);
   assert.equal(tag('<meta property="article:content_tier" content="locked">'), false);
   assert.equal(tag('<meta property="article:content_tier" content="metered">'), null);
@@ -44,7 +44,7 @@ test('takes one article out of page data, not the feed around it', () => {
 test('metadata text loses its markup, its entities and any ad code', () => {
   const body = '<p>O pre\u00e7o &amp; a taxa &#8220;subiram&#8221; de novo &#99999999; hoje cedo.</p>ads.queue_slot({"unit":"middle","sizes":[[1,1]]})<p>Fim do texto por aqui mesmo.</p>';
   const page = `<html><head><script type="application/ld+json">${JSON.stringify({ '@type': 'NewsArticle', articleBody: body })}</script></head><body><p>x</p></body></html>`;
-  assert.deepEqual(readPage(page, 'https://j.com/a').body, ['O preço & a taxa “subiram” de novo hoje cedo.', 'Fim do texto por aqui mesmo.']);
+  assert.deepEqual(readPage(page).body, ['O preço & a taxa “subiram” de novo hoje cedo.', 'Fim do texto por aqui mesmo.']);
 });
 
 test('ad code that quotes the article\'s address is not the article', () => {
@@ -52,4 +52,12 @@ test('ad code that quotes the article\'s address is not the article', () => {
   const ad = '<div>x</div><script>var page = "https://j.com/noticia/jogador-recebe-elogios-do-treinador-apos-estreia"; if (a.b && c) { load the next banner for this page and count it again }</script>';
   assert.deepEqual(articleInData({ ad }, anchors), []);
   assert.deepEqual(articleInData({ ad: `frame.src = "https://ads.com/?u=/noticia/jogador-recebe-elogios-do-treinador-apos-estreia" || none of these words are prose` }, anchors), []);
+});
+
+test('prose with colons, quotes and semicolons is not taken for code', () => {
+  const body = 'A bolsa caiu; resultado: demissões em massa. Para o ministro, "crise": "não existe", e a palavra "recessão": 3 vezes. O preço subiu (e muito) na capital.';
+  const read = (articleBody: string) => readPage(`<html><head><script type="application/ld+json">${JSON.stringify({ '@type': 'NewsArticle', articleBody })}</script></head><body><p>x</p></body></html>`).body.join(' ');
+  assert.equal(read(body), body);
+  // A body in one paragraph keeps its text when an ad call sits in the middle.
+  assert.equal(read(`Primeira frase do texto. ads.queue_slot({"unit":"middle","sizes":[[1,1]]}); Segunda frase do texto.`), 'Primeira frase do texto. Segunda frase do texto.');
 });

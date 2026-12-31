@@ -14,6 +14,8 @@ export type Condition =
   | 'block-third-party'; // every third-party script blocked
 
 export const RELEASES = ['referer-google', 'block-vendor', 'ua-googlebot', 'block-third-party'] as const;
+/** A Release is tried in a visit of its own, or shown to work by the visits already made. */
+export type ReleaseName = typeof RELEASES[number] | 'read-html' | 'clear-storage';
 
 /** Whether a reader can see a block of text, and if not, what stops them. */
 export type BlockState = 'visible' | 'hidden' | 'faded' | 'blurred' | 'clipped' | 'covered' | 'locked';

@@ -1,7 +1,7 @@
 {
   "compilerOptions": {
     "target": "esnext", "module": "nodenext", "lib": ["esnext", "dom", "dom.iterable"], "types": ["node"],
-    "strict": true, "noEmit": true, "allowImportingTsExtensions": true, "erasableSyntaxOnly": true, "skipLibCheck": true
+    "strict": true, "noUnusedLocals": true, "noUnusedParameters": true, "noEmit": true, "allowImportingTsExtensions": true, "erasableSyntaxOnly": true, "skipLibCheck": true
   },
   "include": ["src", "test"]
 }

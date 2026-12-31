@@ -35,6 +35,8 @@ export const CASES: Record<string, Case> = {
   open: id => ({ body: article(id) }),
   // Ads come and go while the page is being read.
   'open-ads': id => ({ body: `${article(id)}<script>setInterval(() => { document.querySelector('iframe')?.remove(); const f = document.createElement('iframe'); f.srcdoc = '<p>anúncio</p>'; document.body.append(f); }, 40)</script>` }),
+  // Declared as paid, readable to the end, with an offer after it.
+  'open-paid-offer': id => ({ body: article(id, ps(id, 20)) + INLINE, ld: { isAccessibleForFree: false, wordCount: 900 } }),
   // A closed summary at the top, and an embedded post that never loaded.
   'open-gaps': id => ({ body: article(id, `<div style="display:none"><p>${prose(id + 'resumo', 2).join(' ')}</p></div>${ps(id)}`).replace(/(<p>[^<]*<\/p>\n){2}/, m => `${m}<blockquote style="display:none">${prose(id + 'post', 1)}</blockquote><blockquote class="twitter-tweet">${prose(id + 'tweet', 2).join(' ')}</blockquote>`) }),
   short: id => ({ body: article(id, ps(id, 4)) }),
@@ -46,9 +48,12 @@ export const CASES: Record<string, Case> = {
   'open-consent': id => ({ body: `${article(id)}<div id="ck" style="position:fixed;inset:0;background:#fff;padding:150px"><p>Usamos cookies para melhorar a sua experiência. Leia a política de privacidade.</p><button onclick="document.getElementById('ck').remove()">Aceitar todos</button></div>` }),
   'open-expander': id => ({ body: `${article(id).replace('id="text"', 'id="text" style="max-height:300px;overflow:hidden"')}<button onclick="document.getElementById('text').style.maxHeight='none';this.remove()">Leia mais</button>` }),
   'open-promos': id => ({ body: article(id) + promo(1) + inShadow(promo(2)) }),
-  // From the third article on, a large banner that covers nothing the reader can't scroll away from it.
-  'open-brief-banner': id => ({ body: `${article(id, ps(id, 3))}<div style="height:900px"></div><script>${count('cookie')} if (n > 2) document.body.insertAdjacentHTML('beforeend', ${JSON.stringify(`<div style="position:fixed;bottom:0;left:0;right:0;height:35%;background:#44c">${OFFER}</div>`)});</script>` }),
+  // From the third article on, a large banner that covers nothing the reader can't
+  // scroll away from it. Only the long articles show that it is just an ad.
+  'open-brief-banner': id => ({ body: `${article(id, ps(id, /[13579]$/.test(id) ? 14 : 3))}<div style="height:900px"></div><script>${count('cookie')} if (n > 2) document.body.insertAdjacentHTML('beforeend', ${JSON.stringify(`<div style="position:fixed;bottom:0;left:0;right:0;height:35%;background:#44c">${OFFER}</div>`)});</script>` }),
   // Nothing can be concluded from these.
+  'brief-offer': id => ({ body: article(id, ps(id, 3)) + INLINE }),
+  'teaser-long': id => ({ body: article(id, ps(id, 6)) + INLINE }),
   'stuck-consent': id => ({ body: `${article(id)}<div style="position:fixed;inset:0;background:#fff;padding:150px"><p>Usamos cookies e dados pessoais. Configure a sua privacidade para seguir.</p><button>Gerenciar opções</button></div>` }),
   bot: () => ({ status: 403, body: '<title>Just a moment...</title><p>Verify you are human</p>' }),
   // A brief that is complete, over the same offer every article ends with.
@@ -68,7 +73,7 @@ export const CASES: Record<string, Case> = {
   delay: id => ({ body: `${article(id)}<script>setTimeout(() => { ${removeText} }, 1800)</script>` }),
   scroll: id => ({ body: `${article(id)}<script>addEventListener('scroll', () => { ${removeText} }, { once: true })</script>` }),
   unrendered: id => ({ body: `${article(id, ps(id, 1))}${INLINE}<script>window.__STATE__ = ${JSON.stringify({ article: { headline: `Título ${id}`, components: prose(id).map(html => ({ type: 'text', html })) } })}</script>` }),
-  // The wall script is recognisable, and blocking it keeps the page open.
+  // The Paywall script is recognisable, and blocking it keeps the page open.
   vendor: id => ({ body: `${article(id)}<script src="/static/paywall.js"></script>` }),
   // The server holds the text back.
   hard: id => ({ body: article(id, ps(id, 1)) + INLINE, ld: { isAccessibleForFree: false } }),

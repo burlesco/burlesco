@@ -1,8 +1,9 @@
 // Which visits to make, and in what order. After each stage the evidence so
 // far decides what still needs answering.
-import { analyseArticles, type ArticleFinding } from './analyse.ts';
+import { analyseArticles } from './analyse.ts';
 import type { Prober } from './browser.ts';
-import { RELEASES, type Genre, type Visit } from './types.ts';
+import { isReader, type ArticleFinding } from './findings.ts';
+import { RELEASES, type Condition, type Genre, type Visit } from './types.ts';
 
 export type Candidate = { url: string; genre: Genre };
 export type Plan = {
@@ -12,6 +13,8 @@ export type Plan = {
   sequence: number;
   pauseMs: number;
 };
+/** A page that failed to load gets a second chance. */
+const retried = async (visit: () => Promise<Visit>) => { const v = await visit(); return v.error ? visit() : v; };
 export const DEFAULT_PLAN: Plan = { articles: 4, sequence: 8, pauseMs: 1500 };
 
 export async function investigate(prober: Prober, candidates: Candidate[], plan: Plan, opts: { screenshots?: string; log?: (s: string) => void; keep?: (v: Visit) => void } = {}): Promise<Visit[]> {
@@ -22,11 +25,9 @@ export async function investigate(prober: Prober, candidates: Candidate[], plan:
   const pause = () => new Promise(r => setTimeout(r, plan.pauseMs));
   const finding = (url: string): ArticleFinding | undefined => analyseArticles(visits).find(a => a.url === url);
   const say = (v: Visit) => { const f = finding(v.url)?.visits.find(x => x.id === v.id); log(`${v.id.padEnd(24)} ${v.position > 1 ? '#' + v.position : '  '} ${f?.outcome ?? '?'}  ${f?.reason ?? ''}  ${v.url.slice(0, 100)}`); return f; };
-  const fresh = async (c: Candidate) => {
-    let v = await prober.once({ ...c, condition: 'fresh', screenshot: shot() });
-    if (v.error) v = await prober.once({ ...c, condition: 'fresh', screenshot: shot() });
-    keep(v); const f = say(v); await pause(); return f;
-  };
+  const record = async (visit: () => Promise<Visit>) => { const v = await retried(visit); keep(v); const f = say(v); await pause(); return f; };
+  const once = (c: Candidate, condition: Condition) => record(() => prober.once({ ...c, condition, screenshot: shot() }));
+  const fresh = (c: Candidate) => once(c, 'fresh');
 
   for (const genre of ['news', 'opinion'] as const) {
     const pool = candidates.filter(c => c.genre === genre);
@@ -46,32 +47,30 @@ export async function investigate(prober: Prober, candidates: Candidate[], plan:
       const reader = await prober.reader();
       let position = 0, blocks = 0;
       for (const c of line) {
-        let v = await reader.visit({ ...c, condition: 'sequence', position: ++position, screenshot: shot() });
-        if (v.error) v = await reader.visit({ ...c, condition: 'sequence', position, screenshot: shot() });
-        keep(v);
-        const f = say(v);
-        await pause();
+        position++;
+        const f = await record(() => reader.visit({ ...c, condition: 'sequence', position, screenshot: shot() }));
         // A new session settles whether the count or the article caused it.
-        if (f?.outcome !== 'blocked') continue;
+        // An article never seen before may be cut so short that only the control tells.
+        if (f?.outcome !== 'blocked' && f?.outcome !== 'unclear') continue;
         if ((await fresh(c))?.outcome === 'readable') { if (++blocks >= 2) break; continue; }
-        // Blocked there too. If an article that was readable no longer is, the server is counting.
+        // Not readable there either. If an article that was readable no longer is, the server is counting.
         if ((await fresh(readable[0]))?.outcome === 'blocked') break;
       }
       await reader.close();
     }
-    // 3. Repeat each block once, to catch Paywalls that come and go.
+    // 3. See every article at least twice, and every block in two new sessions,
+    // to catch Paywalls that come and go.
     const mine = () => analyseArticles(visits).filter(a => pool.some(c => c.url === a.url));
     if (mine().some(a => a.serverCounts)) { log('the server counts articles across sessions; stopping here for this Genre'); continue; }
-    for (const a of mine().filter(a => a.blockedWhen === 'always' && a.visits.filter(v => v.condition === 'fresh').length < 2)) await fresh({ url: a.url, genre });
-    // 4. Releases, wherever the text never arrived, plus one soft article for the record.
-    const paywalled = mine().filter(a => a.blockedWhen && a.blockedWhen !== 'never');
-    const sample = paywalled.find(a => a.blockedWhen === 'always' && !a.needsReleases);
-    for (const a of paywalled.filter(a => a.needsReleases || a === sample)) {
+    const seen = (a: ArticleFinding) => a.visits.filter(v => v.outcome !== 'unusable' && (a.blockedWhen === 'always' ? v.condition === 'fresh' : isReader(v))).length;
+    for (const a of mine().filter(a => seen(a) === 1)) await fresh({ url: a.url, genre });
+    // 4. Releases, wherever the text never arrived or may be only a teaser, plus one soft article for the record.
+    const all = mine();
+    const sample = all.find(a => a.blockedWhen === 'always' && !a.needsReleases);
+    for (const a of all.filter(a => a.needsReleases || a === sample)) {
       for (const condition of RELEASES) {
         if (condition === 'block-third-party' && finding(a.url)?.verdict === 'soft') continue;
-        let v = await prober.once({ url: a.url, genre, condition, screenshot: shot() });
-        if (v.error) v = await prober.once({ url: a.url, genre, condition, screenshot: shot() });
-        keep(v); say(v); await pause();
+        await once({ url: a.url, genre }, condition);
       }
     }
   }

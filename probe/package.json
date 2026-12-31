@@ -7,6 +7,7 @@
   "scripts": {
     "probe": "node src/cli.ts",
     "analyse": "node src/cli.ts --analyse",
+    "compare": "node src/cli.ts --compare",
     "test": "node --test \"test/*.test.ts\"",
     "typecheck": "tsc --noEmit"
   },

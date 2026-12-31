@@ -7,6 +7,7 @@ npm ci
 npm run probe -- https://www.example.com/      # any homepage
 npm run probe -- folha estadao                 # names from publications.json
 npm run analyse -- results/<run>               # judge saved visits again, offline
+npm run compare -- results/<run> results/<run> # what two runs agree on, offline
 npm test                                       # local pages whose Paywalls are known
 ```
 
@@ -27,16 +28,22 @@ For news and for opinion separately:
 | Asks for | a subscription or a free account, with the prompt's own words |
 | Confidence | high, medium or low, with notes on whatever stayed inconclusive |
 
-Each run is saved in `results/`, which Git ignores: `report.md`, plus a `findings.json`, the visits and the screenshots of each Publication.
+If the articles have moved to another host, the report names it.
+
+Each run is saved in `results/`, which Git ignores: `report.md`, `run.json`, plus a `findings.json`, the visits and the screenshots of each Publication. `run.json` holds the settings and the public IP address the run came from, since some Publications count articles per IP. The address comes from api.ipify.org, is stored only there, and stays empty if that service can't be reached.
+
+To be surer of an answer, run the probe twice and compare. Whatever the two runs disagree on comes out as inconclusive.
 
 ## How it decides
 
 1. **Find articles** in the news sitemap, the feeds and the homepage, recent ones first, taking turns between sections.
 2. **Visit** each one as a first-time reader, in a new session. Then one reader opens articles in a row, to find an Allowance.
-3. **Repeat** every block in a new session. That separates a paid article from a used-up Allowance, and catches Paywalls that come and go.
-4. **Try the Releases** where the text never arrived. The verdict is *hard* only when at least three of them gave a usable page and none had the text.
+3. **Repeat**: every article is seen at least twice, and every block is repeated in a new session. That separates a paid article from a used-up Allowance, and catches Paywalls that come and go.
+4. **Try the Releases** where the text never arrived, or may be only a teaser. The verdict is *hard* only when at least three of them gave a usable page and none had the text.
 
-A visit only records evidence: the HTML, page data, what was visible, prompts, screenshots. The judgement comes afterwards, by comparing the text a reader could see with the fullest copy of the same article that any visit received. A subscription prompt alone proves nothing, since open articles have them too.
+A visit only records evidence: the HTML, page data, what was visible, prompts, screenshots. The judgement comes afterwards, by comparing the text a reader could see with the fullest copy of the same article that any visit received.
+
+A subscription prompt alone proves nothing, since open articles have them too. When a prompt follows text the reader can see in full, the probe needs to know whether that text is the whole article. It is when its length matches the one the page declares, or when it has 500 words or more. It is a teaser when the page declares a much longer text, or when it has fewer than 100 words and is declared as paid; that last case is noted, and lowers the confidence. Otherwise the verdict is *inconclusive*.
 
 When something else gets in the way (a Consent wall, a Bot wall, a page that isn't an article), the verdict is *inconclusive*, not a guess.
 
@@ -45,13 +52,17 @@ When something else gets in the way (a Consent wall, a Bot wall, a page that isn
 - An Allowance counted per IP address may already be used up when the run starts. If the prompt says so, the report does too; its size then needs another network or another day.
 - An Allowance larger than `--sequence` isn't reached, and looks like no Paywall. If the pages load a Paywall vendor or declare articles as paid, the report says so and lowers its confidence.
 - *Hard* means that no Release tried here worked. An endpoint that serves the full text to a request the page never makes would go unnoticed.
-- A teaser of 200 words or more, hidden by an overlay on a Publication that doesn't declare its articles' length, can be taken for the whole article, making a hard Paywall look soft.
-- Only full page loads are tested, not articles opened by clicking inside a single-page site.
+- A teaser of 500 words or more, on a Publication that doesn't declare its articles' length, is taken for the whole article.
+- A teaser with no prompt after it, not declared as paid and with no declared length, looks like a short open article.
+- An article blocked on some first visits and readable on others is reported as such, with the confidence lowered: there is a Paywall, but it comes and goes.
+- Only full page loads are tested, not articles opened by clicking inside a Publication that works as a single-page app.
 
-## When it gets a site wrong
+## When it gets a Publication wrong
 
-Add the situation to `test/site.ts` as a page with a known answer, see the test fail, then fix it.
+Add the situation to `test/site.ts` as a page with a known answer, see the test fail, then fix it. Situations that are hard to stage in a browser go in `test/judge.test.ts` as made-up visits.
 
 - `src/discover.ts` finds articles; `src/experiment.ts` decides which visits to make
 - `src/browser.ts` and `src/page.ts` make one visit
-- `src/text.ts` gets article text out of HTML and data; `src/analyse.ts` judges
+- `src/text.ts` gets article text out of HTML and data; `src/reference.ts` picks the fullest copy
+- `src/judge-visit.ts`, `src/judge-article.ts` and `src/judge-genre.ts` judge, each from the findings of the one before; `src/analyse.ts` runs them
+- `src/compare.ts` compares two runs

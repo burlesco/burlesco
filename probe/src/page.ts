@@ -6,7 +6,7 @@ export const PAY = String.raw`assin(?:e|ar|ante)\b|assinatura\b(?! (?:digital|el
 export const REGISTER = String.raw`cadastr|crie (?:a )?(?:sua )?conta|fa[çc]a (?:o )?(?:seu )?login|entre (?:com|na) sua conta|registe-se|registre-se|create (?:a |your )?(?:free )?account|register (?:to|for|now|free)|sign (?:in|up) to|log in to|reg[íi]strate|inicia sesi[óo]n|zaloguj|zarejestruj`;
 
 /** Everything a reader could see, block by block, with what hides each one. */
-export function capture(arg: { pay: string; locked: boolean }): Omit<Capture, never> {
+export function capture(arg: { pay: string; locked: boolean }): Capture {
   const kw = new RegExp(arg.pay, 'i');
   const vw = innerWidth, vh = innerHeight;
   const norm = (s: string) => s.replace(/\s+/g, ' ').trim();

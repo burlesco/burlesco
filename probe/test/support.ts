@@ -1,4 +1,6 @@
 // Runs the whole probe, in Firefox, on one kind of Paywall from the local site.
+import assert from 'node:assert/strict';
+import { describe, test } from 'node:test';
 import { analyse } from '../src/analyse.ts';
 import { Prober } from '../src/browser.ts';
 import { investigate } from '../src/experiment.ts';
@@ -17,4 +19,24 @@ export async function probe(kind: string) {
     if (process.env.DEBUG) console.dir(found, { depth: 6 });
     return found.genres[0];
   } finally { await prober.close(); await site.close(); }
+}
+
+export type Want = { concealment: string | null; moment: string; release?: string };
+/** Paywalls that apply to every article and can be got past. */
+export function softOnEveryArticle(cases: [string, Want][]) {
+  describe('soft on every article', together, () => {
+    for (const [kind, want] of cases) {
+      test(kind, async () => {
+        const news = await probe(kind);
+        const all = JSON.stringify(news);
+        assert.equal(news.kind, 'soft', all);
+        assert.equal(news.triggers[0]?.kind, 'every-article', all);
+        assert.deepEqual(news.moments, [want.moment], all);
+        assert.deepEqual(news.concealments, want.concealment ? [want.concealment] : [], all);
+        assert.match(news.promptText ?? '', /^Continue lendo/, all);
+        assert.deepEqual(news.asks, ['subscription'], all);
+        if (want.release) assert.ok(news.releases.find(r => r.name === want.release)?.worked, all);
+      });
+    }
+  });
 }

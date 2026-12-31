@@ -1,5 +1,5 @@
 // The findings as Markdown, for a person to read.
-import type { GenreFinding, PublicationFinding } from './analyse.ts';
+import type { GenreFinding, PublicationFinding } from './findings.ts';
 
 const allowance = ({ allowance: a, triggers }: GenreFinding) =>
   a.countedBy === 'server' ? 'counted by the server, across sessions' : a.free !== null ? `${a.free} free${a.countedBy ? `, counted by the ${a.countedBy}` : ''}`
@@ -11,6 +11,7 @@ const cell = (s: string) => s.replace(/\|/g, '\\|').replace(/\s+/g, ' ');
 
 export function report(p: PublicationFinding): string {
   const out = [`## ${p.publication}`, '', `Paywall: **${p.paywall}**. Vendor: ${list(p.vendors)}.`, ''];
+  if (p.movedTo.length) out.push(`Its articles have moved to ${p.movedTo.join(', ')}.`, '');
   if (!p.genres.length) return [...out, 'No article was visited, so nothing can be said.', ''].join('\n');
   out.push('| | ' + p.genres.map(g => g.genre).join(' | ') + ' |', '| --- |' + p.genres.map(() => ' --- |').join(''));
   const row = (name: string, f: (g: GenreFinding) => string) => out.push(`| ${name} | ${p.genres.map(g => cell(f(g))).join(' | ')} |`);

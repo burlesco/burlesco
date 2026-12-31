@@ -12,11 +12,13 @@ describe('no Paywall', together, () => {
       assert.equal(news.confidence, 'high');
     });
   }
-  test('declared as paid but readable: open, with the doubt reported', async () => {
-    const news = await probe('open-mislabelled');
-    assert.equal(news.paywall, 'no', JSON.stringify(news));
-    assert.equal(news.mix.open, news.articles, JSON.stringify(news));
-    assert.equal(news.confidence, 'medium');
-    assert.match(news.notes.join(), /Allowance larger than the 5 article/);
-  });
+  for (const kind of ['open-mislabelled', 'open-paid-offer']) {
+    test(`${kind}: declared as paid but readable, so open, with the doubt reported`, async () => {
+      const news = await probe(kind);
+      assert.equal(news.paywall, 'no', JSON.stringify(news));
+      assert.equal(news.mix.open, news.articles, JSON.stringify(news));
+      assert.equal(news.confidence, 'medium');
+      assert.match(news.notes.join(), /Allowance larger than the 5 article/);
+    });
+  }
 });

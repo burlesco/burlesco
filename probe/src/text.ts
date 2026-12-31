@@ -39,11 +39,14 @@ const asBool = (v: unknown): boolean | null => v === undefined || v === null ? n
 const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', mdash: '—', ndash: '–', hellip: '…', ldquo: '“', rdquo: '”', lsquo: '‘', rsquo: '’' };
 const codePoint = (n: number) => n > 0 && n <= 0x10ffff ? String.fromCodePoint(n) : ' ';
 const decodeEntities = (s: string) => s.replace(/&(?:#x([\da-f]+)|#(\d+)|(\w+));/gi, (all, hex, dec, name) => hex ? codePoint(parseInt(hex, 16)) : dec ? codePoint(+dec) : ENTITIES[name] ?? all);
-/** Some Publications leave ad calls inside the article's metadata. */
-const isCode = (s: string) => /[\w.]+\(\s*[{['"]|[{};]\s*[\w.-]+\s*[:{]|"\s*:\s*[[{"\d]|&&|\|\||\w\.\w+\s*=\s*["'\w]/.test(s);
+/** Some Publications leave ad calls inside the article's metadata. Prose has colons, quotes and semicolons too, so only what prose never has counts. */
+const CODE = /[\w$]\(\s*[{['"]|[{,]\s*"?[\w-]+"?\s*:\s*[^{}]*\}|"\s*:\s*[[{]|&&|\|\||\w\.\w+\s*=\s*["'\w]/;
+const CALL = /[\w.$]+\(\s*[{['"][^()]*\)\s*;?|\{[^{}]*:[^{}]*\}/g;
+/** Takes the code out and keeps the sentences around it. */
+const withoutCode = (s: string) => !CODE.test(s) ? s : squash(s.replace(CALL, ' ')).split(/(?<=[.!?…]["”’»)]?)\s+/).filter(x => !CODE.test(x)).join(' ');
 const splitBody = (s: string) => {
   const parts = s.replace(/<(script|style)\b[\s\S]*?(<\/\1>|$)/gi, '\n').replace(/<\/?(p|div|h\d|li|blockquote)\b[^>]*>|<br\s*\/?>/gi, '\n').replace(/<[^>]+>/g, ' ').split(/\n+/).map(p => squash(decodeEntities(p)));
-  return parts.filter(p => p && !isCode(p));
+  return parts.map(withoutCode).filter(p => p);
 };
 
 export function parseJsonish(text: string): unknown {
@@ -57,7 +60,7 @@ export function parseJsonish(text: string): unknown {
   } catch { return null; }
 }
 
-export function readPage(html: string, url: string): PageFacts {
+export function readPage(html: string): PageFacts {
   const none: PageFacts = { title: '', description: '', types: [], articleLike: false, free: null, declaredWords: null, body: [], section: '', article: [], embedded: [] };
   if (!/<\w/.test(html)) return none;
   const { document } = parseHTML(/<html/i.test(html) ? html : `<!doctype html><html><head></head><body>${html}</body></html>`);

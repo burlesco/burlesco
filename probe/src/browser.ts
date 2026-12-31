@@ -12,10 +12,10 @@ export type Timing = { settleMs: number; scrollSteps: number; scrollPauseMs: num
 /** Most Paywalls are drawn a few seconds after load; under 7 s reads the page as open. */
 export const DEFAULT_TIMING: Timing = { settleMs: 8000, scrollSteps: 10, scrollPauseMs: 350 };
 
-export type Ask = { url: string; genre: Genre; condition: Condition; position?: number; screenshot?: string };
+export type Request = { url: string; genre: Genre; condition: Condition; position?: number; screenshot?: string };
 
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
-export const site = (host: string) => /^[\d.]+$|^localhost$/.test(host) ? host
+export const domainOf = (host: string) => /^[\d.]+$|^localhost$/.test(host) ? host
   : host.split('.').slice(/\.(com|net|org|gov|co|inf|jor)\.\w\w$/.test(host) ? -3 : -2).join('.');
 
 /**
@@ -35,7 +35,7 @@ export class Reader {
   private readonly prober: Prober;
   constructor(context: BrowserContext, prober: Prober) { this.context = context; this.prober = prober; }
 
-  async visit(ask: Ask): Promise<Visit> {
+  async visit(ask: Request): Promise<Visit> {
     const order = ++this.prober.order;
     const started = Date.now();
     const visit: Visit = {
@@ -57,9 +57,9 @@ export class Reader {
     return visit;
   }
 
-  private async record(page: Page, ask: Ask, visit: Visit, started: number) {
+  private async record(page: Page, ask: Request, visit: Visit, started: number) {
     const { settleMs, scrollSteps, scrollPauseMs } = this.prober.timing;
-    const own = site(new URL(ask.url).hostname);
+    const own = domainOf(new URL(ask.url).hostname);
     const hosts = new Set<string>(), paywall = new Set<string>();
     const pending: Promise<void>[] = [];
     await page.setViewport({ width: 1280, height: 800 });
@@ -69,7 +69,7 @@ export class Reader {
       page.on('request', r => {
         const u = r.url();
         const script = r.headers()['sec-fetch-dest'] === 'script' || /\.m?js(\?|$)/.test(u);
-        const third = /^https?:/.test(u) && site(new URL(u).hostname) !== own;
+        const third = /^https?:/.test(u) && domainOf(new URL(u).hostname) !== own;
         const drop = !r.isNavigationRequest() && (ask.condition === 'block-vendor' ? PAYWALL_REQUEST.test(u) : script && third);
         if (drop) { visit.blocked.push(u.slice(0, 200)); r.abort().catch(() => {}); } else r.continue().catch(() => {});
       });
@@ -79,7 +79,7 @@ export class Reader {
       const u = r.url();
       if (!/^https?:/.test(u)) return;
       const host = new URL(u).hostname;
-      if (site(host) !== own) hosts.add(host);
+      if (domainOf(host) !== own) hosts.add(host);
       if (PAYWALL_REQUEST.test(u)) paywall.add(u.slice(0, 200));
     });
     page.on('response', r => {
@@ -238,7 +238,7 @@ export class Prober {
         'dom.timeout.enable_budget_throttling': false, 'dom.min_background_timeout_value': 4,
         'dom.timeout.throttling_delay': 0, 'dom.suspend_inactive.enabled': false,
         'browser.tabs.unloadOnLowMemory': false, 'media.autoplay.default': 5, 'media.autoplay.blocking_policy': 2,
-        // Headless Firefox still plays sound, and news sites have live radio.
+        // Headless Firefox still plays sound, and Publications have live radio.
         'media.volume_scale': '0.0',
         'general.smoothScroll': false,
       },
@@ -246,11 +246,10 @@ export class Prober {
     return new Prober(browser, opts.timing ?? DEFAULT_TIMING);
   }
 
-  version() { return this.browser.version(); }
   async reader() { return new Reader(await this.browser.createBrowserContext(), this); }
 
   /** A visit by someone who has never been to the Publication. */
-  async once(ask: Ask): Promise<Visit> {
+  async once(ask: Request): Promise<Visit> {
     const reader = await this.reader();
     try { return await reader.visit(ask); } finally { await reader.close(); }
   }

@@ -1,20 +1,23 @@
 // npm run probe -- <homepage | name>... [--articles 4] [--sequence 8] [--headed] [--out dir]
-// npm run analyse -- <results dir>     analyses saved evidence again, offline
+// npm run analyse -- <run>             judges saved visits again, offline
+// npm run compare -- <run> <run>       what two runs agree on, offline
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
-import { analyse, type PublicationFinding } from './analyse.ts';
+import { analyse } from './analyse.ts';
 import { Prober } from './browser.ts';
+import { compareRuns } from './compare.ts';
 import { discover } from './discover.ts';
 import { DEFAULT_PLAN, investigate } from './experiment.ts';
+import type { PublicationFinding } from './findings.ts';
 import { report } from './report.ts';
-import { loadVisits, saveVisit } from './store.ts';
+import { loadRun, loadVisits, publicAddress, saveRun, saveVisit } from './store.ts';
 import type { Visit } from './types.ts';
 
 const { values, positionals } = parseArgs({
   allowPositionals: true,
   options: {
-    analyse: { type: 'boolean', default: false }, headed: { type: 'boolean', default: false },
+    analyse: { type: 'boolean', default: false }, compare: { type: 'boolean', default: false }, headed: { type: 'boolean', default: false },
     articles: { type: 'string', default: String(DEFAULT_PLAN.articles) }, sequence: { type: 'string', default: String(DEFAULT_PLAN.sequence) },
     parallel: { type: 'string', default: '3' }, out: { type: 'string' },
   },
@@ -34,15 +37,20 @@ function write(dir: string, findings: PublicationFinding[]) {
   console.log('\n' + text + `\nSaved in ${dir}`);
 }
 
+/** Judges both runs with today's code, whatever judged them when they were made. */
+const judgeAgain = (dir: string) => readdirSync(dir).filter(n => existsSync(join(dir, n, 'visits'))).map(n => analyse(n, loadVisits(join(dir, n, 'visits'))));
+
 if (!positionals.length) {
   console.error(`Usage: npm run probe -- <homepage URL or name>...\nNames: ${Object.keys(known).join(', ')}`);
   process.exitCode = 1;
 } else if (values.analyse) {
-  const dir = positionals[0];
-  const names = readdirSync(dir).filter(n => existsSync(join(dir, n, 'visits')));
-  write(dir, names.map(n => analyse(n, loadVisits(join(dir, n, 'visits')))));
+  write(positionals[0], judgeAgain(positionals[0]));
+} else if (values.compare) {
+  if (positionals.length !== 2) throw new Error('--compare takes two runs');
+  const [a, b] = positionals.map(dir => ({ ...loadRun(dir), findings: judgeAgain(dir) }));
+  console.log(compareRuns(a, b));
 } else {
-  const targets = positionals.map(p => {
+  const publications = positionals.map(p => {
     if (known[p]) return { name: p, home: known[p] };
     if (/^https?:\/\//.test(p)) return { name: new URL(p).hostname.replace(/^www\./, ''), home: p };
     throw new Error(`Unknown Publication "${p}": give its homepage URL, or add it to publications.json`);
@@ -52,14 +60,16 @@ if (!positionals.length) {
   const parallel = count('parallel');
   // Old visits in there would be analysed together with the new ones.
   if (existsSync(dir) && readdirSync(dir).length) throw new Error(`${dir} already holds a run: choose another --out`);
+  mkdirSync(dir, { recursive: true });
+  saveRun(dir, { startedAt: new Date().toISOString(), address: await publicAddress(), ...plan });
   const findings: PublicationFinding[] = [];
   const work = async () => {
-    for (let t = targets.shift(); t; t = targets.shift()) {
-      const { name, home } = t;
+    for (let next = publications.shift(); next; next = publications.shift()) {
+      const { name, home } = next;
       const log = (s: string) => console.log(`[${name}] ${s}`);
       mkdirSync(join(dir, name, 'shots'), { recursive: true });
       mkdirSync(join(dir, name, 'visits'), { recursive: true });
-      // A browser each, so a crash or a slow site affects one Publication only.
+      // A browser each, so a crash or a slow Publication affects one Publication only.
       // Whatever was seen before a crash is still analysed.
       const visits: Visit[] = [];
       let prober: Prober | undefined;
