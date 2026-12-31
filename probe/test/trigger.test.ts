@@ -36,6 +36,13 @@ describe('triggers', together, () => {
     assert.equal(news.allowance.countedBy, 'server', all);
     assert.ok(!news.releases.some(r => r.name === 'clear-storage' && r.worked), all);
   });
+  test('meter-spent: an Allowance used up before the run is not "every article"', async () => {
+    const news = await probe('meter-spent');
+    const all = JSON.stringify(news);
+    assert.equal(news.kind, 'soft', all);
+    assert.deepEqual(news.triggers.map(t => t.kind), ['allowance'], all);
+    assert.equal(news.confidence, 'medium', all);
+  });
   test('mixed: only the articles declared as paid', async () => {
     const news = await probe('mixed');
     const all = JSON.stringify(news);

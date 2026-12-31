@@ -18,10 +18,14 @@ const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
 export const site = (host: string) => /^[\d.]+$|^localhost$/.test(host) ? host
   : host.split('.').slice(/\.(com|net|org|gov|co|inf|jor)\.\w\w$/.test(host) ? -3 : -2).join('.');
 
-/** Resolves to null when `p` fails or takes too long: a busy page must not stall the run. */
-const attempt = async <T>(p: Promise<T>, ms = 20000): Promise<T | null> => {
+/**
+ * Resolves to null when `f` fails or takes too long: a busy page must not stall
+ * the run. Takes a function because Puppeteer throws at once, not through the
+ * promise, when an ad's iframe has gone.
+ */
+const attempt = async <T>(f: () => Promise<T>, ms = 20000): Promise<T | null> => {
   let timer: NodeJS.Timeout | undefined;
-  try { return await Promise.race([p, new Promise<null>(r => { timer = setTimeout(() => r(null), ms); })]); }
+  try { return await Promise.race([f(), new Promise<null>(r => { timer = setTimeout(() => r(null), ms); })]); }
   catch { return null; } finally { clearTimeout(timer); }
 };
 
@@ -47,7 +51,8 @@ export class Reader {
     } catch (e) {
       visit.error = String(e).split('\n')[0].slice(0, 200);
     }
-    if (page) await attempt(page.close(), 5000);
+    const opened = page;
+    if (opened) await attempt(() => opened.close(), 5000);
     visit.ms = Date.now() - started;
     return visit;
   }
@@ -102,7 +107,7 @@ export class Reader {
     const p = page;
     const loaded = Date.now();
     const take = async (phase: Sample['phase']) => {
-      const s = await attempt(p.evaluate(sample), 5000);
+      const s = await attempt(() => p.evaluate(sample), 5000);
       if (s) visit.samples.push({ t: Date.now() - loaded, phase, ...s });
     };
     let consents = 0, nextConsent = Math.min(1500, settleMs / 3);
@@ -110,7 +115,7 @@ export class Reader {
       await take('load');
       if (consents < 2 && Date.now() - loaded > nextConsent) {
         for (const f of p.frames()) {
-          const label = await attempt(f.evaluate(acceptConsent), 3000);
+          const label = await attempt(() => f.evaluate(acceptConsent), 3000);
           if (label) { visit.actions.push(`consent: ${label}`); consents++; break; }
         }
         nextConsent += 2000;
@@ -121,54 +126,58 @@ export class Reader {
     // Scroll with a real wheel: a locked page stays put, whatever its CSS says.
     const where = () => p.evaluate(() => ({ y: scrollY, tall: Math.max(document.documentElement.scrollHeight, document.body?.scrollHeight ?? 0) - innerHeight, marks: [...document.querySelectorAll('p')].slice(0, 40).map(e => Math.round(e.getBoundingClientRect().top)) }));
     await p.mouse.move(640, 420);
-    const before = await attempt(where(), 5000);
+    const before = await attempt(() => where(), 5000);
     for (let i = 0; i < scrollSteps; i++) {
-      await attempt(p.mouse.wheel({ deltaY: 600 }), 5000);
+      await attempt(() => p.mouse.wheel({ deltaY: 600 }), 5000);
       await sleep(scrollPauseMs);
       await take('scroll');
     }
-    const after = await attempt(where(), 5000);
+    const after = await attempt(() => where(), 5000);
     if (before && after) {
       const moved = Math.abs(after.y - before.y) > 5 || after.marks.some((m, i) => before.marks[i] !== undefined && before.marks[i] - m > 50);
       visit.scrollLocked = before.tall > 100 && !moved;
     }
 
-    const shoot = async () => { if (ask.screenshot && await attempt(p.screenshot({ path: ask.screenshot as `${string}.png` }), 15000)) visit.screenshot = ask.screenshot; };
+    const shoot = async () => { if (ask.screenshot && await attempt(() => p.screenshot({ path: ask.screenshot as `${string}.png` }), 15000)) visit.screenshot = ask.screenshot; };
     const look = async (): Promise<Capture | null> => {
-      const c = await attempt(p.evaluate(capture, { pay: PROMPT, locked: visit.scrollLocked }), 40000);
+      const c = await attempt(() => p.evaluate(capture, { pay: PROMPT, locked: visit.scrollLocked }), 40000);
       if (c) c.prompts.push(...await this.framePrompts(p));
       return c;
     };
     visit.capture = await look();
-    visit.renderedHtml = await attempt(p.content()) ?? '';
+    visit.renderedHtml = await attempt(() => p.content()) ?? '';
     await shoot();
 
     // What an ordinary reader can wave away isn't a Paywall, so try, then look again.
     const url = p.url();
-    const press = await attempt(p.evaluate(expandArticle, PROMPT), 5000)
-      ?? (visit.capture?.overlays.length ? await attempt(p.evaluate(dismissOverlay), 5000) : null);
-    if (press) {
+    // Boxes stack: a subscription ad can sit on top of the Paywall itself.
+    const boxed = () => !!visit.capture && (visit.capture.overlays.length > 0 || visit.capture.prompts.some(o => o.overlay));
+    for (let i = 0; i < 4; i++) {
+      const press = (i === 0 ? await attempt(() => p.evaluate(expandArticle, PROMPT), 5000) : null)
+        ?? (boxed() ? await attempt(() => p.evaluate(dismissOverlay), 5000) : null);
+      if (!press) break;
       await sleep(1500);
-      if (p.url() === url) {
-        const y = (await attempt(where(), 5000))?.y ?? 0;
-        await attempt(p.mouse.wheel({ deltaY: y > 600 ? -600 : 600 }), 5000);
-        await sleep(400);
-        const now = await attempt(where(), 5000);
-        const locked = visit.scrollLocked;
-        if (now && now.y !== y) visit.scrollLocked = false;
-        const again = await look();
-        if (again) { visit.capture = again; visit.actions.push(press); } else visit.scrollLocked = locked;
-        await shoot();
-      } else visit.actions.push(`${press} (left the page)`);
+      if (p.url() !== url) { visit.actions.push(`${press} (left the page)`); break; }
+      const y = (await attempt(() => where(), 5000))?.y ?? 0;
+      await attempt(() => p.mouse.wheel({ deltaY: y > 600 ? -600 : 600 }), 5000);
+      await sleep(400);
+      const now = await attempt(() => where(), 5000);
+      const locked = visit.scrollLocked;
+      if (now && now.y !== y) visit.scrollLocked = false;
+      const again = await look();
+      if (!again) { visit.scrollLocked = locked; break; }
+      visit.capture = again;
+      visit.actions.push(press);
+      await shoot();
     }
 
     visit.finalUrl = url;
-    visit.storageKeys = await attempt(p.evaluate(() => {
+    visit.storageKeys = await attempt(() => p.evaluate(() => {
       const keys = document.cookie.split(';').map(c => 'cookie:' + c.split('=')[0].trim()).filter(k => k !== 'cookie:');
       try { keys.push(...Object.keys(localStorage).map(k => 'local:' + k)); } catch { /* storage blocked */ }
       return keys.slice(0, 200);
     }), 5000) ?? [];
-    await attempt(Promise.all(pending), 5000);
+    await attempt(() => Promise.all(pending), 5000);
     visit.hosts = [...hosts].sort();
     visit.paywallRequests = [...paywall];
     if (!visit.capture) visit.error = `page did not answer after ${Math.round((Date.now() - started) / 1000)} s`;
@@ -195,10 +204,10 @@ export class Reader {
     const kw = new RegExp(PROMPT, 'i');
     for (const f of page.frames()) {
       if (f === page.mainFrame()) continue;
-      const text = await attempt(f.evaluate(() => (document.body?.innerText ?? '').replace(/\s+/g, ' ').trim().slice(0, 600)), 2000);
+      const text = await attempt(() => f.evaluate(() => (document.body?.innerText ?? '').replace(/\s+/g, ' ').trim().slice(0, 600)), 2000);
       if (!text || !kw.test(text)) continue;
-      const handle = await attempt(f.frameElement(), 2000);
-      const box = handle && await attempt(handle.evaluate(el => {
+      const handle = await attempt(() => f.frameElement(), 2000);
+      const box = handle && await attempt(() => handle.evaluate(el => {
         const r = el.getBoundingClientRect();
         let fixed = false;
         for (let e: Element | null = el; e && e !== document.body; e = e.parentElement) if (getComputedStyle(e).position === 'fixed') fixed = true;
@@ -210,7 +219,7 @@ export class Reader {
     return out;
   }
 
-  close() { return attempt(this.context.close(), 8000); }
+  close() { return attempt(() => this.context.close(), 8000); }
 }
 
 export class Prober {
@@ -226,7 +235,9 @@ export class Prober {
         // Keep pages in the background running at full speed: walls are drawn by timers.
         'dom.timeout.enable_budget_throttling': false, 'dom.min_background_timeout_value': 4,
         'dom.timeout.throttling_delay': 0, 'dom.suspend_inactive.enabled': false,
-        'browser.tabs.unloadOnLowMemory': false, 'media.autoplay.default': 5,
+        'browser.tabs.unloadOnLowMemory': false, 'media.autoplay.default': 5, 'media.autoplay.blocking_policy': 2,
+        // Headless Firefox still plays sound, and news sites have live radio.
+        'media.volume_scale': '0.0',
         'general.smoothScroll': false,
       },
     });
@@ -241,5 +252,5 @@ export class Prober {
     const reader = await this.reader();
     try { return await reader.visit(ask); } finally { await reader.close(); }
   }
-  close() { return attempt(this.browser.close(), 10000); }
+  close() { return attempt(() => this.browser.close(), 10000); }
 }

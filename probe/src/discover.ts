@@ -14,7 +14,7 @@ export const httpGet: Fetch = async url => {
 };
 
 const OPINION = /\/(opiniao|opini[oó]n|opinion|opinie|colunas?|colunistas?|blogs?|editoriais|editorial|artigos?|cronicas?|opiniao-[\w-]+|ponto-de-vista)(\/|-|$)/i;
-const NOT_ARTICLE = /\/(web-?stories|videos?|podcasts?|galerias?|fotos?|fotogaleria|ao-vivo|live|tags?|autor(es)?|author|newsletters?|infograficos?|especia(l|is)|assine|assinatura|login|busca|search)(\/|$)|\.(png|jpe?g|gif|svg|webp|ico|css|js|xml|json|pdf|mp4)$/i;
+const NOT_ARTICLE = /\/(web-?stories|videos?|podcasts?|programas|galerias?|fotos?|fotogaleria|ao-vivo|live|tags?|autor(es)?|author|newsletters?|infograficos?|especia(l|is)|assine|assinatura|login|busca|search)(\/|$)|\.(png|jpe?g|gif|svg|webp|ico|css|js|xml|json|pdf|mp4)$/i;
 
 export const genreOf = (url: string): Genre => OPINION.test(new URL(url).pathname) ? 'opinion' : 'news';
 
@@ -29,7 +29,16 @@ export function looksLikeArticle(url: string): boolean {
 const decode = (s: string) => s.replace(/<!\[CDATA\[|\]\]>/g, '').replace(/&amp;/g, '&').trim();
 const tag = (xml: string, name: string) => { const m = xml.match(new RegExp(`<${name}[^>]*>([\\s\\S]*?)</${name}>`)); return m ? decode(m[1]) : null; };
 
-export async function discover(home: string, want: number, get: Fetch = httpGet): Promise<{ articles: Found[]; trail: string[] }> {
+const DAY = 86_400_000;
+
+/** Takes turns between sections, so that one busy section or blog doesn't fill the sample. */
+function spread(articles: Found[]): Found[] {
+  const section = (f: Found) => new URL(f.url).pathname.split('/').slice(1, -1).filter(s => !/^\d+$|^(noticias?|post|artigo)$/.test(s)).join('/');
+  const turns = [...Map.groupBy(articles, section).values()];
+  return Array.from({ length: Math.max(0, ...turns.map(t => t.length)) }, (_, i) => turns.flatMap(t => t[i] ?? [])).flat();
+}
+
+export async function discover(home: string, want: number, get: Fetch = httpGet, now = Date.now()): Promise<{ articles: Found[]; trail: string[] }> {
   const trail: string[] = [];
   const base = new URL(home);
   const own = base.hostname.replace(/^www\./, '');
@@ -86,6 +95,7 @@ export async function discover(home: string, want: number, get: Fetch = httpGet)
       }
     }
   }
-  const time = (f: Found) => (f.published && Date.parse(f.published)) || 0;
-  return { articles: [...found.values()].sort((a, b) => time(b) - time(a)), trail };
+  // Some feeds stopped years ago, so homepage links (undated) go before old entries.
+  const time = (f: Found) => (f.published && Date.parse(f.published)) || now - 14 * DAY;
+  return { articles: spread([...found.values()].sort((a, b) => time(b) - time(a))), trail };
 }

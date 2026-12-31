@@ -22,6 +22,13 @@ test('reads isAccessibleForFree however it is written', () => {
   assert.deepEqual(['true', '"False"', 'false', '"True"'].map(page), [true, false, false, true]);
 });
 
+test('a list of related stories is not the article', () => {
+  const mine = prose('mine', 3);
+  const story = (id: string, text: string) => ({ headline: { text: `Título ${id}` }, support_line: { text }, links: { canonical: `/${id}` }, published_timestamp: '1' });
+  const got = articleInData({ contents: [story('a', mine[0]), story('b', prose('b', 1)[0]), story('c', prose('c', 1)[0])] }, runSet([mine[0]]));
+  assert.equal(wordCount(got), wordCount([mine[0]]));
+});
+
 test('takes one article out of page data, not the feed around it', () => {
   const mine = prose('mine', 8);
   const other = (i: number) => ({ title: `Outra ${i}`, url: `/o/${i}`, body: prose(`other${i}`, 8).join('\n') });

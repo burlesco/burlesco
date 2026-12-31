@@ -30,9 +30,13 @@ export type PageFacts = {
 };
 
 const asBool = (v: unknown): boolean | null => v === undefined || v === null ? null : /^true$/i.test(String(v)) ? true : /^false$/i.test(String(v)) ? false : null;
+const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', mdash: '—', ndash: '–', hellip: '…', ldquo: '“', rdquo: '”', lsquo: '‘', rsquo: '’' };
+const unescape = (s: string) => s.replace(/&(?:#x([\da-f]+)|#(\d+)|(\w+));/gi, (all, hex, dec, name) => hex ? String.fromCodePoint(parseInt(hex, 16)) : dec ? String.fromCodePoint(+dec) : ENTITIES[name] ?? all);
+/** Some Publications leave ad calls inside the article's metadata. */
+const isCode = (s: string) => /[\w.]+\(\s*[{['"]|[{};]\s*[\w.-]+\s*[:{]|"\s*:\s*[[{"\d]/.test(s);
 const splitBody = (s: string) => {
-  const parts = s.replace(/<\/(p|div|h\d|li)>|<br\s*\/?>/gi, '\n').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').split(/\n+/).map(squash).filter(Boolean);
-  return parts.length ? parts : [];
+  const parts = s.replace(/<\/(p|div|h\d|li)>|<br\s*\/?>/gi, '\n').replace(/<[^>]+>/g, ' ').split(/\n+/).map(p => squash(unescape(p)));
+  return parts.filter(p => p && !isCode(p));
 };
 
 export function parseJsonish(text: string): unknown {
@@ -97,12 +101,12 @@ export function articleInData(root: unknown, anchors: Set<string>): string[] {
   if (!anchors.size) return [];
   const has = (s: string) => runs(s).some(r => anchors.has(r));
   const prose = (v: unknown, out: string[] = []): string[] => {
-    if (typeof v === 'string') { if (v.length > 40 && /\s/.test(v)) out.push(...splitBody(v).filter(p => tokens(p).length >= 8 && !/[{};]\s*[\w.-]+\s*[:{]/.test(p))); }
+    if (typeof v === 'string') { if (v.length > 40 && /\s/.test(v)) out.push(...splitBody(v).filter(p => tokens(p).length >= 8)); }
     else if (v && typeof v === 'object') for (const x of Object.values(v)) prose(x, out);
     return out;
   };
   // A list of teasers, each with its own link and headline, is a feed, not an article.
-  const isFeed = (v: unknown) => Array.isArray(v) && v.filter(x => x && typeof x === 'object' && ['url', 'link', 'permalink', 'canonical_url', 'slug'].some(k => k in x) && ['title', 'headline', 'headlines', 'name'].some(k => k in x)).length >= 2;
+  const isFeed = (v: unknown) => Array.isArray(v) && v.filter(x => x && typeof x === 'object' && Object.keys(x).some(k => /^(web_?)?url$|link|canonical|slug|path|publish/i.test(k)) && ['title', 'headline', 'headlines', 'name'].some(k => k in x)).length >= 2;
   let best: string[] = [];
   const consider = (p: string[]) => { const u = [...new Set(p)]; if (wordCount(u) > wordCount(best) && wordCount(u) < 15000) best = u; };
   const visit = (v: unknown, lists: unknown[][]) => {

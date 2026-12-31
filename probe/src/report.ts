@@ -20,6 +20,7 @@ export function report(p: PublicationFinding): string {
   row('Concealment', g => list(g.concealments));
   row('Releases', g => list(g.releases.map(r => `${r.name} ${r.worked}/${r.tried}`)));
   row('Asks for', g => list(g.asks));
+  row('Says', g => g.promptText ? `"${g.promptText}"` : '-');
   row('Confidence', g => g.confidence);
   row('Notes', g => list(g.notes));
   out.push('', '| Verdict | Genre | Blocked | Why | Visits | Article |', '| --- | --- | --- | --- | --- | --- |');

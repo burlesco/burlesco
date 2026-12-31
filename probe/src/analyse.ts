@@ -10,6 +10,10 @@ import { vendorsOf } from './vendors.ts';
 /** Readable means nearly all of the reference is in front of the reader. */
 const READABLE = 0.85;
 const DELIVERED = 0.8;
+/** A prompt that says the Allowance is used up, e.g. "Você atingiu seu limite de matérias livres". */
+const SPENT = /(atingiu|alcançou|chegou ao|esgotou|excedeu)\b.{0,30}\blimite|limite de .{0,30}\b(atingido|esgotado)|(reached|used up|exceeded) (your|the) .{0,30}(limit|free articles)|(alcanzado|agotado|superado) .{0,20}límite/i;
+/** The last part of the article, where a Paywall that withholds text always bites. */
+const TAIL = 0.4;
 
 const PROMPTED = 'text withheld and a prompt shown', WITHHELD = 'text withheld';
 /** A new session, whether or not more articles followed in it. */
@@ -41,7 +45,7 @@ export type GenreFinding = {
   triggers: { kind: 'every-article' | 'selected-articles' | 'allowance'; detail: string }[];
   allowance: { free: number | null; atLeast: number; countedBy: 'browser' | 'server' | null };
   moments: Moment[]; concealments: string[]; releases: { name: string; worked: number; tried: number }[];
-  asks: Asks[]; confidence: 'high' | 'medium' | 'low'; notes: string[];
+  asks: Asks[]; promptText: string | null; confidence: 'high' | 'medium' | 'low'; notes: string[];
 };
 
 export type PublicationFinding = { publication: string; paywall: 'yes' | 'no' | 'unknown'; vendors: string[]; genres: GenreFinding[]; articles: ArticleFinding[] };
@@ -145,6 +149,8 @@ function judgeVisit(r: Read, ref: string[], refWords: number, declared: number |
     tally[s] = (tally[s] ?? 0) + 1 / refRuns.length;
   }
   const { visible: readable = 0, ...states } = tally;
+  const tail = refRuns.slice(Math.floor(refRuns.length * (1 - TAIL)));
+  const tailReadable = tail.filter(x => byState.get('visible')?.has(x)).length / Math.max(1, tail.length);
   const inDocument = Math.max(share(ref, runSet(r.raw.article)), share(ref, runSet(r.raw.body)));
   const inData = share(ref, runSet(r.data));
 
@@ -159,7 +165,9 @@ function judgeVisit(r: Read, ref: string[], refWords: number, declared: number |
   const out = { ...base, readable, inDocument, inData, states, gate };
 
   const missingWords = (1 - readable) * refWords;
-  if (refWords >= 60 && readable < READABLE && missingWords >= 40) {
+  // Gaps before the end are collapsed summaries or posts that didn't load.
+  const cutOff = readable < READABLE && (readable < 0.5 || tailReadable < 0.7);
+  if (refWords >= 60 && cutOff && missingWords >= 40) {
     const wall = c.overlays.find(o => CONSENT.test(o.text));
     if (!gate && wall && (states.covered ?? 0) + (states.locked ?? 0) > 0.3) return { ...out, outcome: 'unusable', reason: 'consent wall' };
     const tampered = (states.covered ?? 0) + (states.locked ?? 0) + (states.clipped ?? 0) + (states.blurred ?? 0) + (states.faded ?? 0) > 0.3;
@@ -277,7 +285,9 @@ function judgeGenre(genre: Genre, all: ArticleFinding[]): GenreFinding {
   // only speaks for the article itself if another was still readable later.
   const counted = mine.some(a => a.serverCounts);
   const lastFree = Math.max(0, ...mine.flatMap(a => a.visits.filter(v => isFirstVisit(v) && v.outcome === 'readable').map(v => v.order)));
-  const always = walled.filter(a => a.blockedWhen === 'always' && (!counted || a.visits.some(v => v.outcome === 'blocked' && v.order < lastFree)));
+  // An earlier run, or anyone sharing the IP, may have used the count up already.
+  const spent = walled.filter(a => a.blockedWhen === 'always' && SPENT.test(a.promptText ?? '') && !a.visits.some(v => v.order < lastFree));
+  const always = walled.filter(a => a.blockedWhen === 'always' && !spent.includes(a) && (!counted || a.visits.some(v => v.outcome === 'blocked' && v.order < lastFree)));
   const notes: string[] = [];
   const triggers: GenreFinding['triggers'] = [];
   const firstTime = judged.filter(a => a.visits.some(v => isFirstVisit(v) && v.outcome !== 'unusable'));
@@ -297,6 +307,11 @@ function judgeGenre(genre: Genre, all: ArticleFinding[]): GenreFinding {
     allowance.countedBy = !control.length ? null : control.some(v => v.outcome === 'readable') ? 'browser' : 'server';
     triggers.push({ kind: 'allowance', detail: `blocked from article ${hit.v.position}${allowance.countedBy === 'browser' ? '; a new session reads it again' : ''}` });
   }
+  if (spent.length) {
+    triggers.push({ kind: 'allowance', detail: 'the prompt says it was already used up on the first visit' });
+    Object.assign(allowance, { free: null, countedBy: 'server' });
+    notes.push('the Allowance seems used up for this IP, so its size is unknown: run again from another network or on another day');
+  }
   if (counted) {
     notes.push('an article readable earlier became blocked in new sessions too: the count is kept by the server, probably per IP');
     Object.assign(allowance, { free: null, countedBy: 'server' });
@@ -311,13 +326,13 @@ function judgeGenre(genre: Genre, all: ArticleFinding[]): GenreFinding {
   const paywall = walled.length ? 'yes' : judged.length >= 3 ? 'no' : 'unknown';
   const settled = judged.length / Math.max(1, mine.length);
   const prompted = walled.filter(a => a.promptText).length;
-  const confidence = judged.length >= 3 && settled >= 0.75 && !varies && (paywall === 'no' || prompted >= walled.length / 2) ? 'high' : judged.length >= 2 && settled >= 0.5 ? 'medium' : 'low';
+  const confidence = judged.length >= 3 && settled >= 0.75 && !varies && !spent.length && (paywall === 'no' || prompted >= walled.length / 2) ? 'high' : judged.length >= 2 && settled >= 0.5 ? 'medium' : 'low';
   return {
     genre, articles: mine.length, mix, paywall, kind: !walled.length ? null : soft === walled.length ? 'soft' : soft === 0 ? 'hard' : 'mixed',
     triggers, allowance, moments: [...new Set(walled.map(a => a.moment).filter(m => m !== null))],
     concealments: [...new Set(walled.filter(a => a.concealment).map(a => a.concealment + (a.concealedBy.length ? ` (${a.concealedBy.join(', ')})` : '')))],
     releases: names.map(name => { const rs = walled.flatMap(a => a.releases.filter(r => r.name === name)); return { name, worked: rs.filter(r => r.works).length, tried: rs.length }; }),
-    asks: [...new Set(walled.map(a => a.asks).filter(a => a !== null))], confidence, notes,
+    asks: [...new Set(walled.map(a => a.asks).filter(a => a !== null))], promptText: walled.find(a => a.promptText)?.promptText ?? null, confidence, notes,
   };
 }
 
@@ -329,6 +344,7 @@ export function analyse(publication: string, visits: Visit[]): PublicationFindin
     const lastFree = Math.max(0, ...mine.flatMap(a => a.visits.filter(v => isFirstVisit(v) && v.outcome === 'readable').map(v => v.order)));
     if (Number.isFinite(flip)) for (const a of mine) if (a.verdict === 'hard' && a.visits.every(v => v.order > lastFree)) Object.assign(a, { verdict: 'inconclusive', why: ['only visited after the server\'s count ran out'] });
   }
+  for (const a of articles) if (a.verdict === 'hard' && a.blockedWhen === 'always' && SPENT.test(a.promptText ?? '')) Object.assign(a, { verdict: 'inconclusive', why: ['the prompt says the Allowance was already used up'] });
   const genres = (['news', 'opinion'] as const).filter(g => articles.some(a => a.genre === g)).map(g => judgeGenre(g, articles));
   const walls = genres.map(g => g.paywall);
   return { publication, paywall: walls.includes('yes') ? 'yes' : walls.length && walls.every(w => w === 'no') ? 'no' : 'unknown', vendors: [...new Set(articles.flatMap(a => a.vendors))], genres, articles };

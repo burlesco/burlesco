@@ -11,6 +11,7 @@ const cases: [string, Want][] = [
   ['clip', { concealment: 'overlay (clipped)', moment: 'load' }],
   ['fade', { concealment: 'overlay (faded)', moment: 'load' }],
   ['hide', { concealment: 'overlay (hidden)', moment: 'load' }],
+  ['promo-on-top', { concealment: 'overlay (hidden)', moment: 'load' }],
 ];
 
 describe('soft on every article', together, () => {
@@ -23,6 +24,7 @@ describe('soft on every article', together, () => {
       assert.deepEqual(news.moments, [want.moment], all);
       assert.deepEqual(news.concealments, want.concealment ? [want.concealment] : [], all);
       assert.deepEqual(news.asks, ['subscription'], all);
+      assert.match(news.promptText ?? '', /^Continue lendo/, all);
       if (want.release) assert.ok(news.releases.find(r => r.name === want.release)?.worked, all);
     });
   }

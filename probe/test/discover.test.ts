@@ -22,6 +22,15 @@ test('falls back to homepage links and the opinion section', async () => {
   assert.deepEqual(articles.map(a => new URL(a.url).pathname).sort(), ['/opiniao/uma-coluna-sobre-juros', '/politica/camara-aprova-novo-texto']);
 });
 
+test('skips a feed that stopped years ago, and one section does not fill the sample', async () => {
+  const item = (path: string, date: string) => `<item><link>https://www.jornal.com.br${path}</link><pubDate>${date}</pubDate></item>`;
+  const { articles } = await discover('https://www.jornal.com.br/', 3, web({
+    'https://www.jornal.com.br/': '<link type="application/rss+xml" href="/rss"><a href="/politica/camara-aprova-novo-texto">x</a><a href="/politica/senado-rejeita-novo-texto">x</a><a href="/economia/juros-sobem-de-novo-hoje">x</a>',
+    'https://www.jornal.com.br/rss': item('/cidade/um-texto-muito-antigo', 'Wed, 30 Sep 2015 06:09:54 +0000'),
+  }), Date.parse('2026-12-30'));
+  assert.deepEqual(articles.map(a => new URL(a.url).pathname), ['/politica/camara-aprova-novo-texto', '/economia/juros-sobem-de-novo-hoje', '/cidade/um-texto-muito-antigo', '/politica/senado-rejeita-novo-texto']);
+});
+
 test('sections, stories and galleries are not articles', () => {
   for (const path of ['/politica/', '/webstories/politica/2026/10/quem-foi-fulano-de-tal/', '/videos/veja-o-gol-da-final', '/politica/blog-do-fulano/'])
     assert.equal(looksLikeArticle('https://j.com' + path), false, path);
