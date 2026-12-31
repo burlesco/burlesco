@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { analyse } from '../src/analyse.ts';
 import type { Prober } from '../src/browser.ts';
 import { investigate } from '../src/experiment.ts';
+import { PROMPT, TO_READ_ON } from '../src/prompts.ts';
 import { RELEASES, type BlockState, type Condition, type Genre, type Prompt, type Visit } from '../src/types.ts';
 import { prose } from './publication.ts';
 
@@ -318,7 +319,7 @@ test('four blocked articles are not enough to be sure that every article is paid
 test('an ad over the page is not taken for the Paywall that stands in it', () => {
   const ad = { ...OFFER, text: 'Ano Novo: assine desde 29,90 por ano, com 50% de desconto', overlay: true, y: 900 };
   const visits = [1, 2, 3, 4].flatMap(n => (['fresh', 'fresh', ...RELEASES] as const).map(condition => {
-    const v = visit(n, { ...covered(n), say: 'Assine o jornal para continuar a ler', condition });
+    const v = visit(n, { ...covered(n), hiddenAs: 'clipped', say: 'Assine o jornal para continuar a ler', condition });
     v.capture!.prompts.unshift(ad);
     v.samples = [{ t: 0, phase: 'load', words: 90, overlay: false, lock: false }, { t: 9000, phase: 'scroll', words: 90, overlay: true, lock: false }];
     return v;
@@ -353,4 +354,41 @@ test('text missing later on, with nothing to explain it, rules out a certain "no
 test('a brief that opens after the count ran out does not prove that the blocked articles are paid', async () => {
   const f = await plan((n, _genre, ip) => counts(12, ip, n) ? { sent: text(n, 14) } : n % 4 === 1 ? { sent: text(n, 3), prompt: true } : covered(n));
   for (const g of f.genres) assert.ok(!(g.confidence === 'high' && g.triggers.some(t => t.kind === 'selected-articles')), JSON.stringify(g));
+});
+
+test('a dialog over the whole text is the Paywall, whatever a box in the page says', () => {
+  const visits = [1, 2, 3, 4].flatMap(n => (['fresh', 'fresh', ...RELEASES] as const).map(condition => {
+    const v = visit(n, { ...covered(n), overlaid: true, say: 'Assine o jornal por R$ 1,90 no primeiro mês', condition });
+    v.capture!.prompts.unshift({ ...OFFER, text: 'Leia também: conteúdo exclusivo para assinantes. Continue lendo', y: 1700 });
+    v.samples = [{ t: 0, phase: 'load', words: 630, overlay: false, lock: false }, { t: 3500, phase: 'load', words: 630, overlay: true, lock: false }];
+    return v;
+  }));
+  const [g] = analyse('jornal', visits).genres;
+  assert.match(g.promptText ?? '', /primeiro mês/);
+  assert.deepEqual(g.moments, ['delay']);
+});
+
+test('a teaser before a prompt in words nobody foresaw is not a certain "no"', () => {
+  const [g] = judge(n => ({ sent: text(n, 2) })).genres;
+  assert.notEqual(g.confidence, 'high', JSON.stringify(g));
+});
+
+test('registration is asked for in many ways, and a newsletter on top does not change that', () => {
+  for (const say of ['Create an account to read this article', 'Informe seu e-mail para continuar lendo esta matéria', 'Cadastre-se grátis. Tenha acesso ao conteúdo completo desta matéria e receba nossa newsletter', 'Register for free to access this story and get our daily newsletter']) {
+    assert.match(say, new RegExp(PROMPT, 'i'));
+    const [g] = judge(n => ({ ...covered(n), say })).genres;
+    assert.deepEqual([g.kind, g.asks], ['soft', ['registration']], `${say}: ${JSON.stringify(g)}`);
+  }
+});
+
+test('what makes a prompt the price of reading on, in words seen on real Publications', () => {
+  const asks = (say: string) => new RegExp(TO_READ_ON, 'i').test(say);
+  for (const say of ['Assine para liberar este conteúdo', 'Assine agora para terminar de ler essa matéria', 'Crie uma conta para desbloquear a leitura', 'Continue lendo O Globo com acesso ilimitado', 'Assine o Observador para continuar a ler']) assert.ok(asks(say), say);
+  for (const say of ['Ano Novo: assine desde 29,90€/ano', 'Copiar link Salvar para ler depois', 'Faça login em Observador com o Google Continuar', 'Assine a newsletter e receba as principais notícias']) assert.ok(!asks(say), say);
+});
+
+test('one article with its text faded, and no prompt, rules out a certain "no"', () => {
+  const f = analyse('jornal', [1, 2, 3, 4, 5].flatMap(n => (['fresh', 'fresh', ...RELEASES] as const).map(condition =>
+    visit(n, { ...n === 5 ? { sent: text(n, 5), shown: text(n, 1), hiddenAs: 'faded' as const } : { sent: text(n, 14) }, condition }))));
+  assert.notEqual(f.genres[0].confidence, 'high', JSON.stringify(f.genres[0]));
 });

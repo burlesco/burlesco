@@ -2,19 +2,6 @@
 // to the browser as source text.
 import type { Capture, Sample } from './types.ts';
 
-/** Words that ask for money, or for the subscription it buys. */
-export const PAY = String.raw`assin(?:e|ar)\b(?! (?:[ao]s?|uma?|este|esse|esta|essa) (?:escritura|contrato|acordo|documento|termo|decreto|lei|carta|manifesto|cheque))|assinantes?\b|assinatura\b(?! (?:digital|eletr[ôo]nica))|subscri(?:be|ber|ption)|suscr[ií]b|suscriptor|suscripci|prenumer|subskryp|abonnez|abonn[ée]s?\b|s'abonner|abonnement|abonnier|abonnent|abbonat|abbonar|abbonament|members? only|for members\b|become a member|hazte soci|para soci[oa]s`;
-/** Words that say the text is held back, without saying what for. */
-export const HELD = String.raw`exclusiv[oa]s? para|dost[eę]p do|limite de (?:mat[ée]rias|leitura|artigos|not[íi]cias|acessos)|free articles?|(?:mat[ée]rias|artigos|not[íi]cias|art[íi]culos|articles) gratuit[oa]?s|continue reading|keep reading|lire la suite|weiterlesen|continuare a leggere|r[ée]serv[ée]e? aux`;
-export const REGISTER = String.raw`cadastr|crie (?:a )?(?:sua )?conta|registe-se|registre-se|create (?:a |your )?(?:free )?account|register (?:to|for|now|free)|sign up to|reg[íi]strate|zarejestruj|cr[ée]ez (?:un|votre) compte|inscrivez-vous|registrieren|registrati\b`;
-export const LOGIN = String.raw`fa[çc]a (?:o )?(?:seu )?login|entre (?:com|na) sua conta|sign in to|log in to|inicia sesi[óo]n|zaloguj|anmelden|einloggen|connectez-vous|accedi\b`;
-
-/** Words that make the prompt the price of reading on, rather than an ad. */
-export const BARRIER = String.raw`${HELD}|(?:para|to|and|e) (?:continu|terminar|ler|leer|read|unlock|finish|desbloque|liberar)|continu(?:e|ar) (?:lendo|a ler|a leitura|leyendo)|(?:leia|libere|desbloque(?:ie|ar)) (?:o |a |este |esta |todo |todos )|^desbloquear`;
-
-/** Words that make a prompt, whatever it asks for. */
-export const PROMPT = [PAY, HELD, REGISTER, LOGIN].join('|');
-
 /** Everything a reader could see, block by block, with what hides each one. */
 export function capture(arg: { prompt: string; locked: boolean }): Capture {
   const kw = new RegExp(arg.prompt, 'i');
@@ -224,6 +211,8 @@ export function dismissOverlay(): string | null {
     if (r.width * r.height < 0.1 * innerWidth * innerHeight || s.visibility !== 'visible') continue;
     /** An icon with no name, in a corner at the top of its dialog. */
     const inCorner = (b: Element, at: DOMRect) => {
+      // A menu button looks the same, but stands in a header or opens something.
+      if (r.width * r.height < 0.25 * innerWidth * innerHeight || b.closest('header, nav, [aria-haspopup], [aria-expanded]')) return false;
       if (at.width > 64 || at.height > 64 || !b.querySelector('svg, img')) return false;
       for (let e = b.parentElement; e; e = e === o ? null : e.parentElement) {
         const d = e.getBoundingClientRect();

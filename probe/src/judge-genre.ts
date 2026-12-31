@@ -36,31 +36,9 @@ export function judgeGenre(genre: Genre, all: ArticleFinding[]): GenreFinding {
     const matches = paid.length > 0 && paid.length === always.length && paid.every(a => always.includes(a));
     triggers.push({ kind: uncertain || (every && unclear) ? 'inconclusive' : every ? 'every-article' : 'selected-articles', detail: `${always.length} of ${firstTime.length} blocked on the first visit${!every && matches ? '; exactly the ones declared as paid' : ''}` });
   }
-  // One reader's count covers every article opened, even one whose metadata puts it in the other Genre.
-  const inRow = all.flatMap(a => a.visits.filter(v => v.condition === 'sequence').map(v => ({ a, v })));
-  const reader = inRow.some(s => s.v.reader === genre) ? genre : inRow.find(s => s.a.genre === genre)?.v.reader;
-  const opened = inRow.filter(s => s.v.reader === reader).sort((x, y) => x.v.position - y.v.position);
-  const seq = opened.filter(s => s.v.outcome !== 'unusable');
-  const reached = seq.find(({ a, v }) => v.outcome === 'blocked' && (counted || a.blockedWhen === 'after-allowance' || a.blockedWhen === null));
-  // Where only the other Genre's articles were blocked, this one may have no Allowance.
-  const hit = reached && mine.some(a => a.visits.some(v => v.outcome === 'blocked') && a.blockedWhen !== 'always') ? reached : undefined;
-  // Articles read, not opened: one that was blocked for its own sake, or failed to load, wasn't read.
-  const readTo = seq.filter(s => s.v.outcome === 'readable' && (!reached || s.v.position < reached.v.position)).length;
-  // Pages that failed after the last good one may be an Allowance the Publication enforces some other way.
-  const lost = opened.filter(({ v }) => v.outcome === 'unusable' && v.problem !== 'not-article' && v.position > Math.max(0, ...seq.map(s => s.v.position))).length;
-  const allowance: GenreFinding['allowance'] = { free: null, atLeast: readTo, atMost: null, countedBy: null };
+  const { allowance, trigger, lost, reached, hit } = readInARow(genre, all, counted);
+  if (trigger) triggers.push(trigger);
   const keptByServer = () => { allowance.free = null; allowance.atMost = null; allowance.countedBy = 'server'; };
-  if (hit) {
-    const control = hit.a.visits.filter(v => v.condition === 'fresh' && v.order > hit.v.order && v.outcome !== 'unusable');
-    // Some Paywalls appear once and then let the reader go on.
-    const again = seq.filter(s => s.v.outcome === 'readable' && s.v.position > hit.v.position).length;
-    // An article that may have been only a teaser may not have counted.
-    const unclear = seq.filter(s => s.v.outcome === 'unclear' && s.v.position < hit.v.position).length;
-    if (!again && unclear) allowance.atMost = readTo + unclear;
-    else if (!again) allowance.free = readTo;
-    allowance.countedBy = !control.length ? null : control.some(v => v.outcome !== 'blocked') ? 'browser' : 'server';
-    triggers.push({ kind: 'allowance', detail: `blocked ${again ? 'at' : 'from'} article ${hit.v.position}${again ? `, but ${again} later one(s) in the same session were readable` : ''}${allowance.countedBy === 'browser' ? '; a new session reads it again' : ''}` });
-  }
   if (reached && !hit && !paywalled.length) doubt('one reader was blocked after some articles, but only on the other Genre');
   if (spent.length) {
     triggers.push({ kind: 'allowance', detail: 'the prompt says it was already used up' });
@@ -85,8 +63,11 @@ export function judgeGenre(genre: Genre, all: ArticleFinding[]): GenreFinding {
   const unsettled = mine.filter(a => a.verdict === 'inconclusive');
   const withheld = unsettled.some(a => a.declaredFree === false || a.visits.some(v => v.problem === 'refused' || v.problem === 'unexplained'));
   const paywall = paywalled.length ? 'yes' : enough && !withheld ? 'no' : 'unknown';
-  const suspects = unsettled.filter(a => a.visits.some(v => v.prompt || v.outcome === 'unclear')).length;
-  if (paywall === 'no' && suspects) doubt(`${suspects} of the inconclusive article(s) show a prompt or may be cut short, so a few paid articles are possible`);
+  const suspects = unsettled.filter(a => a.visits.some(v => v.prompt || v.outcome === 'unclear' || v.outcome === 'blocked')).length;
+  if (paywall === 'no' && suspects) doubt(`${suspects} of the inconclusive article(s) show a prompt, hide text or may be cut short, so a few paid articles are possible`);
+  // Wording can't settle this: a teaser may end in a prompt no list foresees.
+  const opened = mine.filter(a => a.verdict === 'open'), whole = opened.filter(a => a.knownWhole).length;
+  if (paywall === 'no' && whole < 2) doubt(`${opened.length - whole} of the open article(s) may be teasers: nothing says how long the whole text is`);
   const cut = all.filter(a => a.verdict === 'open' && a.visits.some(v => isReader(v) && v.problem === 'unexplained')).length;
   if (paywall === 'no' && cut) doubt(`${cut} open article(s) had text missing in some visits, with no prompt to explain it`);
   const prompted = paywalled.filter(a => a.promptText).length;
@@ -112,4 +93,35 @@ export function judgeGenre(genre: Genre, all: ArticleFinding[]): GenreFinding {
     releases: names.map(name => { const rs = paywalled.flatMap(a => a.releases.filter(r => r.name === name)); return { name, worked: rs.filter(r => r.works).length, tried: rs.length }; }),
     asks: [...new Set(paywalled.map(a => a.asks).filter(a => a !== null))], promptText: paywalled.find(a => a.promptText)?.promptText ?? null, confidence, notes,
   };
+}
+
+/** What the articles one reader opened in a row say about an Allowance. */
+function readInARow(genre: Genre, all: ArticleFinding[], counted: boolean) {
+  const mine = all.filter(a => a.genre === genre);
+  let trigger: GenreFinding['triggers'][number] | null = null;
+  // One reader's count covers every article opened, even one whose metadata puts it in the other Genre.
+  const inRow = all.flatMap(a => a.visits.filter(v => v.condition === 'sequence').map(v => ({ a, v })));
+  const reader = inRow.some(s => s.v.candidateGenre === genre) ? genre : inRow.find(s => s.a.genre === genre)?.v.candidateGenre;
+  const opened = inRow.filter(s => s.v.candidateGenre === reader).sort((x, y) => x.v.position - y.v.position);
+  const seq = opened.filter(s => s.v.outcome !== 'unusable');
+  const reached = seq.find(({ a, v }) => v.outcome === 'blocked' && (counted || a.blockedWhen === 'after-allowance' || a.blockedWhen === null));
+  // Where only the other Genre's articles were blocked, this one may have no Allowance.
+  const hit = reached && mine.some(a => a.visits.some(v => v.outcome === 'blocked') && a.blockedWhen !== 'always') ? reached : undefined;
+  // Articles read, not opened: one that was blocked for its own sake, or failed to load, wasn't read.
+  const readTo = seq.filter(s => s.v.outcome === 'readable' && (!reached || s.v.position < reached.v.position)).length;
+  // Pages that failed after the last good one may be an Allowance the Publication enforces some other way.
+  const lost = opened.filter(({ v }) => v.outcome === 'unusable' && v.problem !== 'not-article' && v.position > Math.max(0, ...seq.map(s => s.v.position))).length;
+  const allowance: GenreFinding['allowance'] = { free: null, atLeast: readTo, atMost: null, countedBy: null };
+  if (hit) {
+    const control = hit.a.visits.filter(v => v.condition === 'fresh' && v.order > hit.v.order && v.outcome !== 'unusable');
+    // Some Paywalls appear once and then let the reader go on.
+    const again = seq.filter(s => s.v.outcome === 'readable' && s.v.position > hit.v.position).length;
+    // An article that may have been only a teaser may not have counted.
+    const unclear = seq.filter(s => s.v.outcome === 'unclear' && s.v.position < hit.v.position).length;
+    if (!again && unclear) allowance.atMost = readTo + unclear;
+    else if (!again) allowance.free = readTo;
+    allowance.countedBy = !control.length ? null : control.some(v => v.outcome !== 'blocked') ? 'browser' : 'server';
+    trigger = { kind: 'allowance', detail: `blocked ${again ? 'at' : 'from'} article ${hit.v.position}${again ? `, but ${again} later one(s) in the same session were readable` : ''}${allowance.countedBy === 'browser' ? '; a new session reads it again' : ''}` };
+  }
+  return { allowance, trigger, lost, reached: !!reached, hit: !!hit };
 }

@@ -15,7 +15,7 @@ export type Problem = 'error' | 'http' | 'bot-wall' | 'homepage' | 'empty' | 'co
 
 export type VisitFinding = {
   /** The Genre whose candidates this visit was made for. One reader opens those in a row, whatever Genre each turns out to be. */
-  reader: Genre;
+  candidateGenre: Genre;
   id: string; condition: Condition; position: number; order: number;
   /** `unclear`: all the known text was there, but a prompt followed it and nothing says whether there is more. */
   outcome: 'readable' | 'blocked' | 'unclear' | 'unusable';
@@ -40,6 +40,8 @@ export type ArticleFinding = {
   movedTo: string | null;
   /** Blocked for good after being readable, even in new sessions. */
   serverCounts: boolean; needsReleases: boolean;
+  /** Is the text known to be the whole article, by its length or by a free declaration? */
+  knownWhole: boolean;
   /** Hard, judging only by how short the text is: next to its declared length, or on an article declared as paid, but not both. */
   inferred: boolean;
   visits: VisitFinding[];

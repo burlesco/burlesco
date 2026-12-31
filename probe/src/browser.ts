@@ -1,6 +1,7 @@
 // Opens articles in Firefox and records evidence. Makes no judgement about it.
 import puppeteer, { type Browser, type BrowserContext, type Page } from 'puppeteer-core';
-import { acceptConsent, capture, dismissOverlay, expandArticle, sample, PROMPT } from './page.ts';
+import { acceptConsent, capture, dismissOverlay, expandArticle, sample } from './page.ts';
+import { PROMPT } from './prompts.ts';
 import type { Capture, Condition, Genre, Sample, Visit } from './types.ts';
 import { PAYWALL_REQUEST } from './vendors.ts';
 

@@ -1,7 +1,7 @@
 // What one visit showed: could the reader see the article, and if not, why?
 import { drawnOver, isReader, type Problem, type VisitFinding } from './findings.ts';
 import { movedHost } from './hosts.ts';
-import { BARRIER, HELD, PAY, PROMPT, REGISTER } from './page.ts';
+import { HELD, PROMPT, REGISTER, TO_READ_ON } from './prompts.ts';
 import { declaredFree, isLong, isShort, isWhole, type Read, type Reference } from './reference.ts';
 import { runs, runSet, share, tokens } from './text.ts';
 import { HIDDEN_STATES, type BlockState, type Moment, type Prompt, type Visit } from './types.ts';
@@ -41,11 +41,10 @@ export function unusable(v: Visit): Failure | null {
 }
 
 const ASKING = new RegExp(PROMPT, 'i');
-const NEWSLETTER = /newsletter|bolet[ií][mn]\b/i;
-/** Asks for an address to send news to, not for the price of reading on. */
-const offersNewsletter = (p: Prompt) => NEWSLETTER.test(p.text) && !new RegExp(`${BARRIER}|${PAY}|R\\$`, 'i').test(p.text.replace(/(?:assin|subscri|suscr)\S* .{0,20}?(?:newsletter|bolet[ií][mn])/gi, ''));
-/** Says that reading on has a price, which an ad for a subscription doesn't. */
-const isBarrier = (p: Prompt) => new RegExp(BARRIER, 'i').test(p.text);
+/** Asks for an address to send news to. One that also speaks of the article, or of access to it, may be the price of reading on. */
+const offersNewsletter = (p: Prompt) => /newsletter|bolet[ií][mn]\b/i.test(p.text)
+  && !/acess|access|assinantes|subscribers|suscriptores|R\$|€|\bl(?:er|eia|endo|eer)\b|\bread|continu|conte[úu]do|content|mat[ée]ria|artigo|art[íi]culo|article|story|desbloq|unlock/i.test(p.text);
+const asksToReadOn = (p: Prompt) => new RegExp(TO_READ_ON, 'i').test(p.text);
 /** A sponsored link isn't a prompt, even one that sells electronic signatures ("assinatura digital"). */
 const isAd = (p: Prompt) => (!p.overlay && /\bpatrocinad[oa]\b|\bsponsored\b/i.test(p.text)) || offersNewsletter(p) || (p.text.length < 600 && !ASKING.test(p.text));
 /** A consent dialog that sells a subscription to those who refuse is still a Consent wall. */
@@ -68,7 +67,7 @@ function momentOf(v: Visit, arrived: boolean, prompt: Prompt | null): { moment: 
 
 export function judgeVisit(r: Read, ref: Reference, promos: Set<string>): VisitFinding {
   const v = r.visit;
-  const base: VisitFinding = { reader: v.genre, id: v.id, condition: v.condition, position: v.position, order: v.order, scrollLocked: v.scrollLocked, outcome: 'unusable', problem: null, cause: null, reason: '', prompt: null, moment: null, delayMs: null, states: {}, readable: 0, inDocument: 0, inData: 0, inHtml: 0 };
+  const base: VisitFinding = { candidateGenre: v.genre, id: v.id, condition: v.condition, position: v.position, order: v.order, scrollLocked: v.scrollLocked, outcome: 'unusable', problem: null, cause: null, reason: '', prompt: null, moment: null, delayMs: null, states: {}, readable: 0, inDocument: 0, inData: 0, inHtml: 0 };
   const bad = unusable(v);
   // By itself this may be a dead address as well as a Paywall. The other visits tell.
   if (bad) return { ...base, ...bad, prompt: v.capture?.prompts.find(p => !isAd(p)) ?? null };
@@ -100,11 +99,14 @@ export function judgeVisit(r: Read, ref: Reference, promos: Set<string>): VisitF
   // With text missing, a prompt anywhere past the start may have replaced it: a
   // stray line of the article further down doesn't mean the text continues.
   const from = cutOff ? Math.min(stops, ...placed.filter(b => b.state === 'visible').map(b => b.y)) : stops;
+  // An overlay on top of most of the text is the Paywall. Any other may be an ad over a page with a Paywall in it.
+  const explains = (p: Prompt) => asksToReadOn(p) && (p.overlay || (stops > 0 && p.y >= stops - 200));
+  const over = (states.covered ?? 0) + (states.locked ?? 0) > 0.5;
   // The prompt that stands where the text stops. One that also appears beside
   // whole articles doesn't explain missing text. But after text that may be a
   // teaser it leaves the doubt any other prompt would.
   const prompt = c.prompts.filter(p => !isAd(p) && !wantsConsent(p) && !(cutOff && promos.has(signature(p))) && (p.overlay || (p.y >= from - 200 && p.y <= ends + 1500)))
-    .sort((a, b) => Number(isBarrier(b)) - Number(isBarrier(a)) || Number(b.overlay) - Number(a.overlay) || b.area - a.area)[0] ?? null;
+    .sort((a, b) => (over ? 0 : Number(explains(b)) - Number(explains(a))) || Number(b.overlay) - Number(a.overlay) || b.area - a.area)[0] ?? null;
   const out: VisitFinding = { ...base, readable, inDocument, inData, inHtml, states, prompt };
 
   const paid = declaredFree(r) === false;

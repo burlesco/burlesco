@@ -2,7 +2,7 @@
 import { drawnOver, isFirstVisit, isReader, isTurnedAway, type ArticleFinding, type VisitFinding } from './findings.ts';
 import { namesOpinion } from './genre.ts';
 import { DELIVERED, DRAWN_OVER, judgeVisit, movedTo, TOO_SHORT, unusable } from './judge-visit.ts';
-import { LOGIN, PAY, REGISTER } from './page.ts';
+import { LOGIN, PAY, REGISTER } from './prompts.ts';
 import { declaredFree, isLong, isShort, isWhole, referenceFor, type Read, type Reference } from './reference.ts';
 import { HIDDEN_STATES, RELEASES, type Asks, type Genre } from './types.ts';
 import { vendorsOf } from './vendors.ts';
@@ -58,7 +58,8 @@ export function judgeArticle(reads: Read[], common: Set<string>, promos: Set<str
     url: first.visit.url, title: first.raw.title || first.rendered.title, genre, verdict: 'inconclusive', why: [], blockedWhen: null,
     referenceWords: ref.words, referenceFrom: ref.from, declaredFree: declaredFree(first), concealment: null, concealedBy: [],
     moment: null, delayMs: null, releases: [], asks: null, promptText: null, vendors: [...new Set(reads.flatMap(r => vendorsOf([...r.visit.hosts, ...r.visit.paywallRequests], r.visit.renderedHtml)))],
-    movedTo: movedTo(first.visit), serverCounts: false, needsReleases: false, inferred: false, visits,
+    movedTo: movedTo(first.visit), serverCounts: false, needsReleases: false, inferred: false,
+    knownWhole: declaredFree(first) === true || (isWhole(ref) && (ref.declared !== null || !visits.some(v => v.prompt))), visits,
   };
   const tried = RELEASES.filter(name => visits.some(v => v.condition === name && v.outcome !== 'unusable'));
   if (!used.length) { out.why = [...new Set(asReader.map(v => v.reason))]; return out; }

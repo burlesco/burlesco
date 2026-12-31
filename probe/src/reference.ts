@@ -82,8 +82,10 @@ export function referenceFor(reads: Read[], common: Set<string>): Reference {
   const best = (copies: Copy[]) => copies.sort((a, b) => rank(a) - rank(b) || b.words - a.words)[0];
   let pick = best(pool);
   // Some Publications declare the length of the teaser. A far longer copy that
-  // holds all of it, from a source with nothing but the article, is the whole text.
+  // holds all of it, from a source with nothing but the article, is the whole text,
+  // if anything suggests a teaser. Otherwise it may hold captions too.
   const longer = all.filter(c => c.source !== 'page' && isShort({ ...pick, from: null, declared: c.words }) && share(pick.paras, runSet(c.paras)) >= 0.9);
-  if (matching.length && longer.length) pick = longer.sort((a, b) => b.words - a.words)[0];
+  const asked = reads.some(r => r.visit.capture?.prompts.length || declaredFree(r) === false);
+  if (matching.length && longer.length && asked) pick = longer.sort((a, b) => b.words - a.words)[0];
   return { paras: pick.paras, words: pick.words, from: `${pick.source} (${pick.condition})`, declared };
 }

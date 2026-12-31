@@ -56,8 +56,9 @@ When something else gets in the way (a Consent wall, a Bot wall, a page that isn
 - *Every article* means every article visited, normally twice `--articles`. A Publication that leaves only a few open may look the same. With fewer than 8 blocked articles the confidence is never high.
 - Text that a script removed, leaving only a prompt that whole articles show too, is *inconclusive*: that prompt may be an ad.
 - *Hard* means that no Release tried here worked. An endpoint that serves the full text to a request the page never makes would go unnoticed.
-- A teaser of 500 words or more, on a Publication that doesn't declare its articles' length, is taken for the whole article.
-- A teaser with no prompt after it, not declared as paid and with no declared length, looks like a short open article.
+- A teaser of 500 words or more, on a Publication that doesn't declare its articles' length, is taken for the whole article, with the confidence lowered if a prompt follows all but one of them.
+- *No* is only certain when at least two open articles are known to be whole: declared as free, as long as they declare, or 500 words or more with no prompt after them.
+- A teaser with no prompt after it, not declared as paid and with no declared length, looks like a short open article. So does one whose prompt is worded in a way `src/prompts.ts` doesn't foresee.
 - An article blocked on some first visits and readable on others is reported as such, with the confidence lowered: there is a Paywall, but it comes and goes.
 - Only full page loads are tested, not articles opened by clicking inside a Publication that works as a single-page app.
 
