@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { articleInData, readPage, runSet, share, wordCount } from '../src/text.ts';
+import { articleInData, readPage, runs, runSet, share, wordCount } from '../src/text.ts';
 import { prose } from './site.ts';
 
 test('share does not depend on how paragraphs are split', () => {
@@ -45,4 +45,11 @@ test('metadata text loses its markup, its entities and any ad code', () => {
   const body = '<p>O pre\u00e7o &amp; a taxa &#8220;subiram&#8221; de novo &#99999999; hoje cedo.</p>ads.queue_slot({"unit":"middle","sizes":[[1,1]]})<p>Fim do texto por aqui mesmo.</p>';
   const page = `<html><head><script type="application/ld+json">${JSON.stringify({ '@type': 'NewsArticle', articleBody: body })}</script></head><body><p>x</p></body></html>`;
   assert.deepEqual(readPage(page, 'https://j.com/a').body, ['O preço & a taxa “subiram” de novo hoje cedo.', 'Fim do texto por aqui mesmo.']);
+});
+
+test('ad code that quotes the article\'s address is not the article', () => {
+  const anchors = new Set(runs('jogador recebe elogios do treinador após estreia'));
+  const ad = '<div>x</div><script>var page = "https://j.com/noticia/jogador-recebe-elogios-do-treinador-apos-estreia"; if (a.b && c) { load the next banner for this page and count it again }</script>';
+  assert.deepEqual(articleInData({ ad }, anchors), []);
+  assert.deepEqual(articleInData({ ad: `frame.src = "https://ads.com/?u=/noticia/jogador-recebe-elogios-do-treinador-apos-estreia" || none of these words are prose` }, anchors), []);
 });

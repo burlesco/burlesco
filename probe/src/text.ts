@@ -40,9 +40,9 @@ const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"'
 const codePoint = (n: number) => n > 0 && n <= 0x10ffff ? String.fromCodePoint(n) : ' ';
 const decodeEntities = (s: string) => s.replace(/&(?:#x([\da-f]+)|#(\d+)|(\w+));/gi, (all, hex, dec, name) => hex ? codePoint(parseInt(hex, 16)) : dec ? codePoint(+dec) : ENTITIES[name] ?? all);
 /** Some Publications leave ad calls inside the article's metadata. */
-const isCode = (s: string) => /[\w.]+\(\s*[{['"]|[{};]\s*[\w.-]+\s*[:{]|"\s*:\s*[[{"\d]/.test(s);
+const isCode = (s: string) => /[\w.]+\(\s*[{['"]|[{};]\s*[\w.-]+\s*[:{]|"\s*:\s*[[{"\d]|&&|\|\||\w\.\w+\s*=\s*["'\w]/.test(s);
 const splitBody = (s: string) => {
-  const parts = s.replace(/<\/?(p|div|h\d|li|blockquote)\b[^>]*>|<br\s*\/?>/gi, '\n').replace(/<[^>]+>/g, ' ').split(/\n+/).map(p => squash(decodeEntities(p)));
+  const parts = s.replace(/<(script|style)\b[\s\S]*?(<\/\1>|$)/gi, '\n').replace(/<\/?(p|div|h\d|li|blockquote)\b[^>]*>|<br\s*\/?>/gi, '\n').replace(/<[^>]+>/g, ' ').split(/\n+/).map(p => squash(decodeEntities(p)));
   return parts.filter(p => p && !isCode(p));
 };
 
@@ -110,7 +110,8 @@ export function readPage(html: string, url: string): PageFacts {
 /** The article inside a JSON value, located by phrases known to belong to it. */
 export function articleInData(root: unknown, anchors: Set<string>): string[] {
   if (!anchors.size) return [];
-  const has = (s: string) => runs(s).some(r => anchors.has(r));
+  // An address holds the headline's words too, and ad code quotes addresses.
+  const has = (s: string) => runs(s.replace(/https?:\S+|\S*(?:\/|%2f)\S*(?:\/|%2f)\S*/gi, ' ')).some(r => anchors.has(r));
   const prose = (v: unknown, out: string[] = []): string[] => {
     if (typeof v === 'string') { if (v.length > 40 && /\s/.test(v)) out.push(...splitBody(v).filter(p => tokens(p).length >= 8)); }
     else if (v && typeof v === 'object') for (const x of Object.values(v)) prose(x, out);
