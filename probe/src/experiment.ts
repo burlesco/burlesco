@@ -44,7 +44,7 @@ export async function investigate(prober: Prober, candidates: Candidate[], plan:
     const line = [...readable, ...unseen].slice(0, plan.sequence);
     if (readable.length) {
       const reader = await prober.reader();
-      let position = 0, walls = 0;
+      let position = 0, blocks = 0;
       for (const c of line) {
         let v = await reader.visit({ ...c, condition: 'sequence', position: ++position, screenshot: shot() });
         if (v.error) v = await reader.visit({ ...c, condition: 'sequence', position, screenshot: shot() });
@@ -53,7 +53,7 @@ export async function investigate(prober: Prober, candidates: Candidate[], plan:
         await pause();
         // A new session settles whether the count or the article caused it.
         if (f?.outcome !== 'blocked') continue;
-        if ((await fresh(c))?.outcome === 'readable') { if (++walls >= 2) break; continue; }
+        if ((await fresh(c))?.outcome === 'readable') { if (++blocks >= 2) break; continue; }
         // Blocked there too. If an article that was readable no longer is, the server is counting.
         if ((await fresh(readable[0]))?.outcome === 'blocked') break;
       }
@@ -64,9 +64,9 @@ export async function investigate(prober: Prober, candidates: Candidate[], plan:
     if (mine().some(a => a.serverCounts)) { log('the server counts articles across sessions; stopping here for this Genre'); continue; }
     for (const a of mine().filter(a => a.blockedWhen === 'always' && a.visits.filter(v => v.condition === 'fresh').length < 2)) await fresh({ url: a.url, genre });
     // 4. Releases, wherever the text never arrived, plus one soft article for the record.
-    const walled = mine().filter(a => a.blockedWhen && a.blockedWhen !== 'never');
-    const sample = walled.find(a => a.blockedWhen === 'always' && !a.needsReleases);
-    for (const a of walled.filter(a => a.needsReleases || a === sample)) {
+    const paywalled = mine().filter(a => a.blockedWhen && a.blockedWhen !== 'never');
+    const sample = paywalled.find(a => a.blockedWhen === 'always' && !a.needsReleases);
+    for (const a of paywalled.filter(a => a.needsReleases || a === sample)) {
       for (const condition of RELEASES) {
         if (condition === 'block-third-party' && finding(a.url)?.verdict === 'soft') continue;
         let v = await prober.once({ url: a.url, genre, condition, screenshot: shot() });

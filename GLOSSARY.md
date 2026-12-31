@@ -57,7 +57,7 @@ How many articles a reader gets before a Paywall applies to them, if any. It dep
 _Avoid_: meter (for the axis as a whole), quota, free limit
 
 **Concealment**:
-How a Soft paywall keeps text the browser already has from the reader: an *overlay* (the text is on the page but covered, clipped, blurred or faded), a *removal* (a script deletes the text after it arrives) or *unrendered* (the text arrives in page data or an API response but is never put on the page).
+How a Soft paywall keeps text the browser already has from the reader: an *overlay* (the text is on the page but covered, clipped, blurred, faded, hidden or out of reach because the page won't scroll), a *removal* (a script deletes the text after it arrives) or *unrendered* (the text arrives in page data or an API response but is never put on the page).
 _Avoid_: cosmetic paywall, hiding method
 
 **Release**:

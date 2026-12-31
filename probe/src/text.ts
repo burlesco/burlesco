@@ -9,9 +9,15 @@ export const wordCount = (paras: string[]) => paras.reduce((n, p) => n + tokens(
 const squash = (s: string) => s.replace(/\s+/g, ' ').trim();
 const RUN = 4;
 
+// The same paragraphs are compared again after every visit.
+const known = new Map<string, string[]>();
 export function runs(text: string): string[] {
+  const before = known.get(text);
+  if (before) return before;
   const t = tokens(text), out: string[] = [];
   for (let i = 0; i + RUN <= t.length; i++) out.push(t.slice(i, i + RUN).join(' '));
+  if (known.size > 20_000) known.clear();
+  known.set(text, out);
   return out;
 }
 export const runSet = (texts: string[]): Set<string> => new Set(texts.flatMap(runs));

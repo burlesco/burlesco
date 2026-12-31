@@ -25,7 +25,7 @@ export type VisitFinding = {
   /** Shares of the reference text, 0 to 1. */
   readable: number; inDocument: number; inData: number;
   states: Partial<Record<Exclude<BlockState, 'visible'> | 'absent', number>>;
-  gate: Prompt | null; moment: Moment | null; delayMs: number | null; scrollLocked: boolean;
+  prompt: Prompt | null; moment: Moment | null; delayMs: number | null; scrollLocked: boolean;
 };
 
 export type ArticleFinding = {
@@ -135,7 +135,7 @@ function momentOf(v: Visit, arrived: boolean): { moment: Moment; delayMs: number
 
 function judgeVisit(r: Read, ref: string[], refWords: number, declared: number | null, promos: Set<string>): VisitFinding {
   const v = r.visit;
-  const base = { id: v.id, condition: v.condition, position: v.position, order: v.order, scrollLocked: v.scrollLocked, gate: null, moment: null, delayMs: null, states: {}, readable: 0, inDocument: 0, inData: 0 };
+  const base = { id: v.id, condition: v.condition, position: v.position, order: v.order, scrollLocked: v.scrollLocked, prompt: null, moment: null, delayMs: null, states: {}, readable: 0, inDocument: 0, inData: 0 };
   const bad = unusable(v);
   if (bad) return { ...base, outcome: 'unusable', reason: bad };
   const c = v.capture!;
@@ -166,21 +166,21 @@ function judgeVisit(r: Read, ref: string[], refWords: number, declared: number |
   // With text missing, a prompt anywhere past the start may have replaced it: a
   // stray line of the article further down doesn't mean the text continues.
   const from = cutOff ? Math.min(stops, ...placed.filter(b => b.state === 'visible').map(b => b.y)) : stops;
-  const gate = c.prompts.filter(p => !promos.has(signature(p)) && (p.overlay || (p.y >= from - 200 && p.y <= ends + 1500)))
+  const prompt = c.prompts.filter(p => !promos.has(signature(p)) && (p.overlay || (p.y >= from - 200 && p.y <= ends + 1500)))
     .sort((a, b) => Number(b.overlay) - Number(a.overlay) || b.area - a.area)[0] ?? null;
-  const out = { ...base, readable, inDocument, inData, states, gate };
+  const out = { ...base, readable, inDocument, inData, states, prompt };
 
   if (cutOff) {
     const wall = c.overlays.find(o => CONSENT.test(o.text));
-    if (!gate && wall && (states.covered ?? 0) + (states.locked ?? 0) > 0.3) return { ...out, outcome: 'unusable', reason: 'consent wall' };
+    if (!prompt && wall && (states.covered ?? 0) + (states.locked ?? 0) > 0.3) return { ...out, outcome: 'unusable', reason: 'consent wall' };
     const tampered = (states.covered ?? 0) + (states.locked ?? 0) + (states.clipped ?? 0) + (states.blurred ?? 0) + (states.faded ?? 0) > 0.3;
     const declaredPaid = (r.raw.free ?? r.rendered.free) === false;
-    if (!gate && !tampered && !declaredPaid && !v.scrollLocked) return { ...out, outcome: 'unusable', reason: 'text missing, but nothing asks for payment' };
-    return { ...out, ...momentOf(v, inDocument >= DELIVERED || inData >= DELIVERED || (states.absent ?? 0) < 0.3), outcome: 'blocked', reason: gate ? PROMPTED : WITHHELD };
+    if (!prompt && !tampered && !declaredPaid && !v.scrollLocked) return { ...out, outcome: 'unusable', reason: 'text missing, but nothing asks for payment' };
+    return { ...out, ...momentOf(v, inDocument >= DELIVERED || inData >= DELIVERED || (states.absent ?? 0) < 0.3), outcome: 'blocked', reason: prompt ? PROMPTED : WITHHELD };
   }
   const declaredPaid = (r.raw.free ?? r.rendered.free) === false;
   const shortOfDeclared = declared !== null && declared > refWords * 1.5 + 50;
-  if (gate && (declaredPaid || shortOfDeclared || refWords < 200)) return { ...out, moment: 'server', outcome: 'blocked', reason: 'only a teaser arrived, followed by a prompt' };
+  if (prompt && (declaredPaid || shortOfDeclared || refWords < 200)) return { ...out, moment: 'server', outcome: 'blocked', reason: 'only a teaser arrived, followed by a prompt' };
   if (shortOfDeclared && declaredPaid) return { ...out, moment: 'server', outcome: 'blocked', reason: 'shorter than its declared length' };
   if (refWords < 60 || (refWords < 150 && !r.raw.articleLike && !r.rendered.articleLike)) return { ...out, outcome: 'unusable', reason: 'not an article' };
   return { ...out, outcome: 'readable', reason: 'all text readable' };
@@ -225,23 +225,23 @@ function judgeArticle(reads: Read[], common: Set<string>, promos: Set<string>): 
   out.serverCounts = turn > 0 && fresh.slice(turn).every(v => v.outcome === 'blocked');
   out.blockedWhen = !fresh.length ? null : freshBlocked.length === fresh.length ? 'always' : freshBlocked.length && !out.serverCounts ? 'varies' : 'after-allowance';
 
-  const wall = blocked[0];
-  const wallRead = reads.find(r => r.visit.id === wall.id)!;
-  const byState = STATE_NAMES.filter(s => (wall.states[s] ?? 0) > 0.1);
-  const concealed = byState.reduce((n, s) => n + wall.states[s]!, 0);
-  const absent = wall.states.absent ?? 0;
+  const firstBlocked = blocked[0];
+  const firstBlockedRead = reads.find(r => r.visit.id === firstBlocked.id)!;
+  const byState = STATE_NAMES.filter(s => (firstBlocked.states[s] ?? 0) > 0.1);
+  const concealed = byState.reduce((n, s) => n + firstBlocked.states[s]!, 0);
+  const absent = firstBlocked.states.absent ?? 0;
   // Text that arrived in any visit, shown or not, was within a browser's reach.
   const teaserOnly = blocked.every(v => v.reason !== PROMPTED && v.reason !== WITHHELD);
   const arrived = !teaserOnly && words >= 60 && visits.some(v => v.outcome !== 'unusable' && Math.max(v.readable, v.inDocument, v.inData) >= DELIVERED);
   if (!arrived) { /* nothing to conceal */ } else if (concealed >= 0.1 && concealed >= absent) { out.concealment = 'overlay'; out.concealedBy = [...byState]; }
-  else if (wall.inDocument >= DELIVERED) out.concealment = 'removal';
-  else if (wall.inData >= DELIVERED) out.concealment = 'unrendered';
-  out.moment = wall.moment; out.delayMs = wall.delayMs;
-  out.asks = asksOf([wall.gate?.text, ...wallRead.visit.capture!.overlays.map(o => o.text)].filter((t): t is string => !!t));
-  out.promptText = wall.gate?.text.slice(0, 200) ?? null;
+  else if (firstBlocked.inDocument >= DELIVERED) out.concealment = 'removal';
+  else if (firstBlocked.inData >= DELIVERED) out.concealment = 'unrendered';
+  out.moment = firstBlocked.moment; out.delayMs = firstBlocked.delayMs;
+  out.asks = asksOf([firstBlocked.prompt?.text, ...firstBlockedRead.visit.capture!.overlays.map(o => o.text)].filter((t): t is string => !!t));
+  out.promptText = firstBlocked.prompt?.text.slice(0, 200) ?? null;
 
   const works = (v: VisitFinding) => v.outcome === 'readable' && words >= 60;
-  if (out.concealment && wall.inDocument >= DELIVERED) out.releases.push({ name: 'read-html', works: true });
+  if (out.concealment && firstBlocked.inDocument >= DELIVERED) out.releases.push({ name: 'read-html', works: true });
   if (out.blockedWhen === 'after-allowance') out.releases.push({ name: 'clear-storage', works: !out.serverCounts });
   let tried = 0;
   for (const name of RELEASES) {
@@ -255,7 +255,7 @@ function judgeArticle(reads: Read[], common: Set<string>, promos: Set<string>): 
   else if (out.declaredFree === true && tried) out.why.push('declared as free and too short to tell a teaser from a whole article');
   else if (tried >= 3) { out.verdict = 'hard'; out.why.push(`no text after ${tried} Releases`); }
   else { out.why.push('text never arrived, Releases not tried yet'); out.needsReleases = true; }
-  if (wall.reason) out.why.push(wall.reason);
+  if (firstBlocked.reason) out.why.push(firstBlocked.reason);
   return out;
 }
 
@@ -284,15 +284,15 @@ function judgeGenre(genre: Genre, all: ArticleFinding[]): GenreFinding {
   const mix = { open: 0, soft: 0, hard: 0, inconclusive: 0 };
   for (const a of mine) mix[a.verdict]++;
   const judged = mine.filter(a => a.verdict !== 'inconclusive');
-  const walled = judged.filter(a => a.verdict !== 'open');
+  const paywalled = judged.filter(a => a.verdict !== 'open');
   // Once the server's count has run out every article is blocked, so a block
   // only speaks for the article itself if another was still readable later.
   const counted = mine.some(a => a.serverCounts);
   const lastFree = Math.max(0, ...mine.flatMap(a => a.visits.filter(v => isFirstVisit(v) && v.outcome === 'readable').map(v => v.order)));
   // An earlier run, or anyone sharing the IP, may have used the count up already.
   // Then a block says nothing about the article itself.
-  const spent = walled.filter(a => a.blockedWhen === 'always' && SPENT.test(a.promptText ?? '') && !a.visits.some(v => v.order < lastFree));
-  const always = walled.filter(a => a.blockedWhen === 'always' && !spent.length && (!counted || a.visits.some(v => v.outcome === 'blocked' && v.order < lastFree)));
+  const spent = paywalled.filter(a => a.blockedWhen === 'always' && SPENT.test(a.promptText ?? '') && !a.visits.some(v => v.order < lastFree));
+  const always = paywalled.filter(a => a.blockedWhen === 'always' && !spent.length && (!counted || a.visits.some(v => v.outcome === 'blocked' && v.order < lastFree)));
   const notes: string[] = [];
   const triggers: GenreFinding['triggers'] = [];
   const firstTime = judged.filter(a => a.visits.some(v => isFirstVisit(v) && v.outcome !== 'unusable'));
@@ -328,18 +328,18 @@ function judgeGenre(genre: Genre, all: ArticleFinding[]): GenreFinding {
   if (varies) notes.push(`${varies} article(s) were blocked in some first visits only`);
   for (const [why, n] of Object.entries(Object.groupBy(mine.filter(a => a.verdict === 'inconclusive'), a => a.why[0] ?? 'unknown')).map(([w, xs]) => [w, xs!.length] as const)) notes.push(`${n} inconclusive: ${why}`);
 
-  const names = [...new Set(walled.flatMap(a => a.releases.map(r => r.name)))];
-  const soft = walled.filter(a => a.verdict === 'soft').length;
-  const paywall = walled.length ? 'yes' : judged.length >= 3 ? 'no' : 'unknown';
+  const names = [...new Set(paywalled.flatMap(a => a.releases.map(r => r.name)))];
+  const soft = paywalled.filter(a => a.verdict === 'soft').length;
+  const paywall = paywalled.length ? 'yes' : judged.length >= 3 ? 'no' : 'unknown';
   const settled = judged.length / Math.max(1, mine.length);
-  const prompted = walled.filter(a => a.promptText).length;
-  const confidence = judged.length >= 3 && settled >= 0.75 && !varies && !spent.length && (paywall === 'no' || prompted >= walled.length / 2) ? 'high' : judged.length >= 2 && settled >= 0.5 ? 'medium' : 'low';
+  const prompted = paywalled.filter(a => a.promptText).length;
+  const confidence = judged.length >= 3 && settled >= 0.75 && !varies && !spent.length && (paywall === 'no' || prompted >= paywalled.length / 2) ? 'high' : judged.length >= 2 && settled >= 0.5 ? 'medium' : 'low';
   return {
-    genre, articles: mine.length, mix, paywall, kind: !walled.length ? null : soft === walled.length ? 'soft' : soft === 0 ? 'hard' : 'mixed',
-    triggers, allowance, moments: [...new Set(walled.map(a => a.moment).filter(m => m !== null))],
-    concealments: [...new Set(walled.filter(a => a.concealment).map(a => a.concealment + (a.concealedBy.length ? ` (${a.concealedBy.join(', ')})` : '')))],
-    releases: names.map(name => { const rs = walled.flatMap(a => a.releases.filter(r => r.name === name)); return { name, worked: rs.filter(r => r.works).length, tried: rs.length }; }),
-    asks: [...new Set(walled.map(a => a.asks).filter(a => a !== null))], promptText: walled.find(a => a.promptText)?.promptText ?? null, confidence, notes,
+    genre, articles: mine.length, mix, paywall, kind: !paywalled.length ? null : soft === paywalled.length ? 'soft' : soft === 0 ? 'hard' : 'mixed',
+    triggers, allowance, moments: [...new Set(paywalled.map(a => a.moment).filter(m => m !== null))],
+    concealments: [...new Set(paywalled.filter(a => a.concealment).map(a => a.concealment + (a.concealedBy.length ? ` (${a.concealedBy.join(', ')})` : '')))],
+    releases: names.map(name => { const rs = paywalled.flatMap(a => a.releases.filter(r => r.name === name)); return { name, worked: rs.filter(r => r.works).length, tried: rs.length }; }),
+    asks: [...new Set(paywalled.map(a => a.asks).filter(a => a !== null))], promptText: paywalled.find(a => a.promptText)?.promptText ?? null, confidence, notes,
   };
 }
 
