@@ -148,3 +148,25 @@ test('an ad beside a text shorter than its declared length does not make it bloc
   assert.equal(f.articles[3].verdict, 'inconclusive');
   assert.equal(f.articles[3].blockedWhen, null);
 });
+
+test('a teaser of 200 to 500 words that fades out may be only a teaser', () => {
+  for (const hiddenAs of ['faded', 'clipped'] as const) {
+    const f = judge(n => ({ sent: text(n, 5), shown: text(n, 4), hiddenAs, prompt: true }));
+    assert.ok(f.articles.every(a => a.verdict === 'inconclusive'), JSON.stringify(f.articles[0]));
+  }
+});
+
+test('opinion visited after news used up a count kept by the server is in doubt', () => {
+  const news = [open(1), open(2), open(3), open(1, nth(1)), open(2, nth(2)), stopped(3, nth(3)), stopped(3), stopped(1)];
+  const opinion = [4, 5, 6, 7].flatMap(n => [stopped(n), stopped(n)]).map(v => ({ ...v, genre: 'opinion' as const }));
+  const found = analyse('jornal', [...news, ...opinion]).genres[1];
+  assert.equal(found.kind, 'soft', JSON.stringify(found));
+  assert.notEqual(found.confidence, 'high');
+  assert.match(found.notes.join(), /other Genre/);
+});
+
+test('text sent only as metadata was never put on the page', () => {
+  const f = judge(n => ({ sent: text(n, 1), prompt: true, ld: { articleBody: text(n, 14).join('\n') } }));
+  assert.deepEqual(f.genres[0].concealments, ['unrendered'], JSON.stringify(f.genres[0]));
+  assert.equal(f.genres[0].releases.find(r => r.name === 'read-html')?.worked, 4);
+});

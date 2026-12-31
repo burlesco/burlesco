@@ -10,6 +10,7 @@ import { compareRuns } from './compare.ts';
 import { discover } from './discover.ts';
 import { DEFAULT_PLAN, investigate } from './experiment.ts';
 import type { PublicationFinding } from './findings.ts';
+import { plainHost } from './hosts.ts';
 import { report } from './report.ts';
 import { loadRun, loadVisits, publicAddress, saveRun, saveVisit, type Run } from './store.ts';
 import type { Visit } from './types.ts';
@@ -52,7 +53,7 @@ if (!positionals.length) {
 } else {
   const publications = positionals.map(p => {
     if (known[p]) return { name: p, home: known[p] };
-    if (/^https?:\/\//.test(p)) return { name: new URL(p).hostname.replace(/^www\./, ''), home: p };
+    if (/^https?:\/\//.test(p)) return { name: plainHost(p), home: p };
     throw new Error(`Unknown Publication "${p}": give its homepage URL, or add it to publications.json`);
   });
   const dir = values.out ?? join('results', new Date().toISOString().slice(0, 19).replace(/:/g, '-'));

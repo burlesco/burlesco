@@ -61,7 +61,7 @@ How a Soft paywall keeps text the browser already has from the reader: an *overl
 _Avoid_: cosmetic paywall, hiding method
 
 **Release**:
-A change under the browser's control that makes held-back text arrive, such as clearing storage or sending a Google Referer. Each Release corresponds to a Technique.
+A change under the browser's control that gets the text a Paywall holds back, such as clearing storage, sending a Google Referer or reading the HTML the server sent. Each Release corresponds to a Technique.
 _Avoid_: bypass, unlock, method
 
 **Consent wall**:

@@ -1,6 +1,6 @@
 // The userscript generator: one self-contained burlesco.user.js for
 // Tampermonkey.
-import { sitesFor, hasTechniques } from './techniques.js';
+import { publicationsFor, hasTechniques } from './techniques.js';
 import { indent } from './page-code.js';
 import { statementsAt, guarded } from './page-placement.js';
 import * as pageHelpers from './runtime.js';
@@ -18,26 +18,26 @@ const inUserscript = rule =>
   rule.userscript !== undefined || hasTechniques(rule, 'userscript');
 
 export function userscript(rules, { version }) {
-  const sites = sitesFor(rules.filter(inUserscript), 'userscript');
-  const blocks = sites.map(siteBlock).filter(Boolean);
+  const publications = publicationsFor(rules.filter(inUserscript), 'userscript');
+  const blocks = publications.map(publicationBlock).filter(Boolean);
   const helpers = Object.values(pageHelpers).map(fn => fn.toString());
-  return [header(sites, version), ...blocks, ...helpers].join('\n\n') + '\n';
+  return [header(publications, version), ...blocks, ...helpers].join('\n\n') + '\n';
 }
 
 // One Publication's page code, behind its host check. Start code runs as soon as
 // the script does, which is before the Publication's own scripts (@run-at
 // document-start); idle code waits for the page.
-function siteBlock({ rule, techniques }) {
+function publicationBlock({ rule, techniques }) {
   const body = statementsAt(techniques, 'start');
   const idle = statementsAt(techniques, 'idle');
   if (idle.length) body.push(`onIdle(() => {\n${indent(idle.join('\n'), 2)}\n});`);
   return body.length ? guarded(rule, body) : null;
 }
 
-function header(sites, version) {
-  const matches = unique(sites.flatMap(s => s.rule.matches));
-  const connect = unique(sites.flatMap(s => s.techniques.connect));
-  const grants = ['GM_webRequest', ...usedGrants(sites)];
+function header(publications, version) {
+  const matches = unique(publications.flatMap(s => s.rule.matches));
+  const connect = unique(publications.flatMap(s => s.techniques.connect));
+  const grants = ['GM_webRequest', ...usedGrants(publications)];
 
   const fields = [
     ['name', 'Burlesco'],
@@ -53,7 +53,7 @@ function header(sites, version) {
     ...connect.map(host => ['connect', host]),
     ...matches.map(m => ['match', m]),
     // Tampermonkey 5.2+ on Chrome (MV3) ignores this; Firefox still honours it.
-    ['webRequest', JSON.stringify(webRequest(sites))],
+    ['webRequest', JSON.stringify(webRequest(publications))],
     ['run-at', 'document-start'],
     ['noframes', ''],
   ];
@@ -65,8 +65,8 @@ function header(sites, version) {
 
 // Tampermonkey selectors have no request types: a block covers every type.
 // A block several Publications share (a vendor's script) is listed once.
-function webRequest(sites) {
-  const items = sites.flatMap(s => s.techniques.blockRequests).flatMap(b =>
+function webRequest(publications) {
+  const items = publications.flatMap(s => s.techniques.blockRequests).flatMap(b =>
     b.urls.map(url => ({
       selector: b.except.length
         ? { include: url, exclude: b.except.length === 1 ? b.except[0] : b.except }
@@ -81,8 +81,8 @@ function webRequest(sites) {
 }
 
 // The GM_ APIs that privileged code calls, so each one is granted.
-function usedGrants(sites) {
-  const names = sites.flatMap(s =>
+function usedGrants(publications) {
+  const names = publications.flatMap(s =>
     [...s.techniques.privilegedStart, ...s.techniques.privilegedIdle]
       .flatMap(fn => fn.toString().match(/\bGM_\w+/g) ?? []));
   return unique(names).filter(name => name !== 'GM_webRequest').sort();

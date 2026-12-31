@@ -7,15 +7,22 @@ export type Cause =
   | 'teaser' // declared as paid, and only a few words arrived, with a prompt after them
   | 'short'; // the text is much shorter than the length the page declares
 
+/** What made a visit unusable. */
+export type Problem = 'error' | 'http' | 'bot-wall' | 'homepage' | 'empty' | 'consent-wall' | 'not-article'
+  | 'refused' // HTTP 401 or 402
+  | 'elsewhere' // sent to another page, on another host
+  | 'unexplained'; // text missing, with nothing asking for payment
+
 export type VisitFinding = {
   id: string; condition: Condition; position: number; order: number;
   /** `unclear`: all the known text was there, but a prompt followed it and nothing says whether there is more. */
   outcome: 'readable' | 'blocked' | 'unclear' | 'unusable';
   cause: Cause | null; reason: string;
-  /** Sent somewhere else, or refused with HTTP 401 or 402, instead of getting the article. */
-  turnedAway: boolean;
+  problem: Problem | null;
   /** Shares of the reference text, 0 to 1. */
   readable: number; inDocument: number; inData: number;
+  /** In the HTML the server sent, whether as page text or as metadata. */
+  inHtml: number;
   states: Partial<Record<HiddenState | 'absent', number>>;
   prompt: Prompt | null; moment: Moment | null; delayMs: number | null; scrollLocked: boolean;
 };
@@ -51,6 +58,8 @@ export type GenreFinding = {
 export type PublicationFinding = { publication: string; paywall: 'yes' | 'no' | 'unknown'; movedTo: string[]; vendors: string[]; genres: GenreFinding[]; articles: ArticleFinding[] };
 
 export const isReader = (v: { condition: Condition }) => v.condition === 'fresh' || v.condition === 'sequence';
+/** Kept from the article itself. By one visit alone it may be a dead address as well as a Paywall. */
+export const isTurnedAway = (v: VisitFinding) => v.problem === 'refused' || v.problem === 'elsewhere';
 /** Share of the article under something drawn over the page. */
 export const drawnOver = ({ states }: VisitFinding) => (states.covered ?? 0) + (states.locked ?? 0);
 /** A new session, whether or not more articles followed in it. */
@@ -64,9 +73,9 @@ const SPENT = /(atingiu|alcançou|chegou ao|esgotou|excedeu)\b.{0,30}\blimite|li
 /** Blocked for good by an Allowance used up before this visit: that says nothing about the article itself. */
 export const isSpent = (a: ArticleFinding) => a.blockedWhen === 'always' && SPENT.test(a.promptText ?? '');
 
-/** The size of an Allowance that was reached, in words. */
-export const sizeOf = ({ free, atLeast, atMost }: GenreFinding['allowance']) =>
-  free !== null ? `${free} free` : atMost !== null ? `${atLeast} to ${atMost} free` : 'size unknown';
+/** The size of an Allowance that was reached, in words, and who counts. */
+export const sizeOf = ({ free, atLeast, atMost, countedBy }: GenreFinding['allowance']) =>
+  (free !== null ? `${free} free` : atMost !== null ? `${atLeast} to ${atMost} free` : 'size unknown') + (countedBy ? `, counted by the ${countedBy}` : '');
 
 /** The answer for a whole Publication, from the answer for each Genre. */
 export const overall = (genres: GenreFinding[]): PublicationFinding['paywall'] =>

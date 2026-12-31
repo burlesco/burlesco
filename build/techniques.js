@@ -12,7 +12,7 @@ export function techniquesFor(rule, target) {
 }
 
 // Each Rule with its Techniques for one Target, as the generators read them.
-export const sitesFor = (rules, target) =>
+export const publicationsFor = (rules, target) =>
   rules.map(rule => ({ rule, techniques: techniquesFor(rule, target) }));
 
 export const isEmpty = value =>

@@ -54,7 +54,7 @@ export async function discover(home: string, want: number, get: Fetch = httpGet,
     try {
       const u = new URL(url!, home);
       u.hash = '';
-      if (!within(u.hostname, own) && !within(own, u.hostname.replace(/^www\d?\./, ''))) return;
+      if (!within(u.hostname, own) && !within(own, plainHost(u.href))) return;
       if (looksLikeArticle(u.href) && !found.has(u.href)) found.set(u.href, { url: u.href, published, genre: genreOf(u.href) });
     } catch { /* not a URL */ }
   };

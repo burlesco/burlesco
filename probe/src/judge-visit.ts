@@ -1,7 +1,7 @@
 // What one visit showed: could the reader see the article, and if not, why?
-import { drawnOver, isReader, type VisitFinding } from './findings.ts';
+import { drawnOver, isReader, type Problem, type VisitFinding } from './findings.ts';
 import { plainHost } from './hosts.ts';
-import { PAY, REGISTER } from './page.ts';
+import { PROMPT } from './page.ts';
 import { declaredFree, isLong, isShort, isWhole, type Read, type Reference } from './reference.ts';
 import { runs, runSet, share, tokens } from './text.ts';
 import { HIDDEN_STATES, type BlockState, type Moment, type Prompt, type Visit } from './types.ts';
@@ -15,14 +15,12 @@ export const DRAWN_OVER = 0.3;
 const TAIL = 0.4;
 /** Too few words to be judged as an article. */
 export const TOO_SHORT = 60;
-export const NOT_ARTICLE = 'not an article';
 /** Fewer words than this, on an article declared as paid and followed by a prompt, are a teaser. */
 const TEASER = 100;
 
 const BOT = /just a moment|attention required|access denied|captcha|datadome|px-captcha|are you a (?:human|robot)|verify you are human|pardon our interruption|unusual traffic|acesso negado/i;
 const CONSENT = /cookie|consent|privacidad|privacy|lgpd|rgpd|gdpr|parceiros|dados pessoais|prywatno/i;
 
-const MOVED = 'redirected to';
 
 /** The host a visit ended on, when that isn't the one asked for. */
 export const movedTo = (v: Visit) => {
@@ -30,21 +28,23 @@ export const movedTo = (v: Visit) => {
   return plainHost(v.finalUrl) !== plainHost(v.url) ? new URL(v.finalUrl).hostname : null;
 };
 
+type Failure = { problem: Problem; reason: string };
+
 /** Why a visit says nothing about the Paywall, or null when it does. */
-export function unusable(v: Visit): string | null {
-  if (v.error || !v.capture) return `error: ${v.error ?? 'nothing captured'}`;
+export function unusable(v: Visit): Failure | null {
+  if (v.error || !v.capture) return { problem: 'error', reason: `error: ${v.error ?? 'nothing captured'}` };
   const c = v.capture;
-  if (c.links < 10 && c.bodyChars < 1500 && (BOT.test(c.title) || BOT.test(v.documentHtml.slice(0, 20000)))) return 'Bot wall';
-  if (v.status && v.status >= 400) return [403, 429].includes(v.status) ? `Bot wall (HTTP ${v.status})` : `HTTP ${v.status}`;
+  if (c.links < 10 && c.bodyChars < 1500 && (BOT.test(c.title) || BOT.test(v.documentHtml.slice(0, 20000)))) return { problem: 'bot-wall', reason: 'Bot wall' };
+  if (v.status && v.status >= 400) return [403, 429].includes(v.status) ? { problem: 'bot-wall', reason: `Bot wall (HTTP ${v.status})` } : { problem: [401, 402].includes(v.status) ? 'refused' : 'http', reason: `HTTP ${v.status}` };
   const asked = new URL(v.url), got = new URL(v.finalUrl);
-  if (got.pathname === '/' && asked.pathname !== '/') return `${MOVED} the homepage`;
+  if (got.pathname === '/' && asked.pathname !== '/') return { problem: 'homepage', reason: 'redirected to the homepage' };
   // Publications move and keep the path; a login or subscription page doesn't.
-  if (movedTo(v) && got.pathname !== asked.pathname) return `${MOVED} ${got.hostname}`;
-  if (c.bodyChars < 300 && c.links < 5) return 'empty page';
+  if (movedTo(v) && got.pathname !== asked.pathname) return { problem: 'elsewhere', reason: `redirected to ${got.hostname}` };
+  if (c.bodyChars < 300 && c.links < 5) return { problem: 'empty', reason: 'empty page' };
   return null;
 }
 
-const ASKING = new RegExp(`${PAY}|${REGISTER}`, 'i');
+const ASKING = new RegExp(PROMPT, 'i');
 /** A sponsored link isn't a prompt, even one that sells electronic signatures ("assinatura digital"). */
 const isAd = (p: Prompt) => (!p.overlay && /\bpatrocinad[oa]\b|\bsponsored\b/i.test(p.text)) || (p.text.length < 600 && !ASKING.test(p.text));
 const signature = (p: Prompt) => tokens(p.text).slice(0, 12).join(' ');
@@ -61,14 +61,12 @@ function momentOf(v: Visit, arrived: boolean): { moment: Moment; delayMs: number
   return first.t < 1500 ? { moment: 'load', delayMs: null } : { moment: 'delay', delayMs: first.t };
 }
 
-const isTurnedAway = (v: Visit) => v.status === 401 || v.status === 402 || (!!v.finalUrl && new URL(v.finalUrl).pathname !== '/' && unusable(v)?.startsWith(MOVED) === true);
-
 export function judgeVisit(r: Read, ref: Reference, promos: Set<string>): VisitFinding {
   const v = r.visit;
-  const base: VisitFinding = { id: v.id, condition: v.condition, position: v.position, order: v.order, scrollLocked: v.scrollLocked, outcome: 'unusable', turnedAway: false, cause: null, reason: '', prompt: null, moment: null, delayMs: null, states: {}, readable: 0, inDocument: 0, inData: 0 };
+  const base: VisitFinding = { id: v.id, condition: v.condition, position: v.position, order: v.order, scrollLocked: v.scrollLocked, outcome: 'unusable', problem: null, cause: null, reason: '', prompt: null, moment: null, delayMs: null, states: {}, readable: 0, inDocument: 0, inData: 0, inHtml: 0 };
   const bad = unusable(v);
   // By itself this may be a dead address as well as a Paywall. The other visits tell.
-  if (bad) return { ...base, reason: bad, turnedAway: isTurnedAway(v), prompt: v.capture?.prompts.find(p => !isAd(p)) ?? null };
+  if (bad) return { ...base, ...bad, prompt: v.capture?.prompts.find(p => !isAd(p)) ?? null };
   const c = v.capture!;
 
   const byState = new Map<BlockState, Set<string>>();
@@ -82,8 +80,10 @@ export function judgeVisit(r: Read, ref: Reference, promos: Set<string>): VisitF
   const { visible: readable = 0, ...states } = tally;
   const tail = refRuns.slice(Math.floor(refRuns.length * (1 - TAIL)));
   const tailReadable = tail.filter(x => byState.get('visible')?.has(x)).length / Math.max(1, tail.length);
-  const inDocument = Math.max(share(ref.paras, runSet(r.raw.article)), share(ref.paras, runSet(r.raw.body)));
-  const inData = share(ref.paras, runSet(r.data));
+  const inDocument = share(ref.paras, runSet(r.raw.article));
+  const inMetadata = share(ref.paras, runSet(r.raw.body));
+  const inData = Math.max(inMetadata, share(ref.paras, runSet(r.data)));
+  const inHtml = Math.max(inDocument, inMetadata);
 
   const refSet = new Set(refRuns);
   const placed = c.blocks.filter(b => runs(b.text).some(x => refSet.has(x)));
@@ -100,15 +100,15 @@ export function judgeVisit(r: Read, ref: Reference, promos: Set<string>): VisitF
   // teaser it leaves the doubt any other prompt would.
   const prompt = c.prompts.filter(p => !isAd(p) && !(cutOff && promos.has(signature(p))) && (p.overlay || (p.y >= from - 200 && p.y <= ends + 1500)))
     .sort((a, b) => Number(b.overlay) - Number(a.overlay) || b.area - a.area)[0] ?? null;
-  const out: VisitFinding = { ...base, readable, inDocument, inData, states, prompt };
+  const out: VisitFinding = { ...base, readable, inDocument, inData, inHtml, states, prompt };
 
   const paid = declaredFree(r) === false;
 
   if (cutOff) {
     const consent = c.overlays.find(o => CONSENT.test(o.text));
-    if (!prompt && consent && drawnOver(out) > DRAWN_OVER) return { ...out, reason: 'Consent wall' };
+    if (!prompt && consent && drawnOver(out) > DRAWN_OVER) return { ...out, problem: 'consent-wall', reason: 'Consent wall' };
     const tampered = drawnOver(out) + (states.clipped ?? 0) + (states.blurred ?? 0) + (states.faded ?? 0) > DRAWN_OVER;
-    if (!prompt && !tampered && !paid && !v.scrollLocked) return { ...out, reason: 'text missing, but nothing asks for payment' };
+    if (!prompt && !tampered && !paid && !v.scrollLocked) return { ...out, problem: 'unexplained', reason: 'text missing, but nothing asks for payment' };
     return { ...out, ...momentOf(v, inDocument >= DELIVERED || inData >= DELIVERED || (states.absent ?? 0) < 0.3), outcome: 'blocked', cause: 'withheld', reason: prompt ? 'text withheld and a prompt shown' : 'text withheld' };
   }
   // All the known text is there. Only its length can say whether that is all of
@@ -117,7 +117,7 @@ export function judgeVisit(r: Read, ref: Reference, promos: Set<string>): VisitF
   if (prompt && paid && ref.words < TEASER && !isWhole(ref)) return { ...out, moment: 'server', outcome: 'blocked', cause: 'teaser', reason: 'only a teaser arrived, followed by a prompt' };
   if (isShort(ref)) return { ...out, outcome: 'unclear', reason: 'all known text readable, but the page declares a longer one' };
   if ((prompt || paid) && !isWhole(ref)) return { ...out, outcome: 'unclear', reason: `${prompt ? 'a prompt follows the text' : 'declared as paid'}, and nothing says whether the text is whole` };
-  if (ref.words < TOO_SHORT || (ref.words < 150 && !r.raw.articleLike && !r.rendered.articleLike)) return { ...out, reason: NOT_ARTICLE };
+  if (ref.words < TOO_SHORT || (ref.words < 150 && !r.raw.articleLike && !r.rendered.articleLike)) return { ...out, problem: 'not-article', reason: 'not an article' };
   return { ...out, outcome: 'readable', reason: 'all text readable' };
 }
 

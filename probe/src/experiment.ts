@@ -2,7 +2,7 @@
 // far decides what still needs answering.
 import { analyseArticles } from './analyse.ts';
 import type { Prober } from './browser.ts';
-import { isReader, type ArticleFinding } from './findings.ts';
+import { isReader, isTurnedAway, type ArticleFinding } from './findings.ts';
 import { GENRES, RELEASES, type Condition, type Genre, type Visit } from './types.ts';
 
 export type Candidate = { url: string; genre: Genre };
@@ -51,7 +51,7 @@ export async function investigate(prober: Prober, candidates: Candidate[], plan:
         const f = await record(() => reader.visit({ ...c, condition: 'sequence', position, screenshot: shot() }));
         // A new session settles whether the count or the article caused it.
         // An article never seen before may be cut so short that only the control tells.
-        if (f?.outcome !== 'blocked' && f?.outcome !== 'unclear' && !f?.turnedAway) continue;
+        if (f?.outcome !== 'blocked' && f?.outcome !== 'unclear' && !(f && isTurnedAway(f))) continue;
         if ((await fresh(c))?.outcome === 'readable') { if (++blocks >= 2) break; continue; }
         // Not readable there either. If an article that was readable no longer is, the server is counting.
         if ((await fresh(readable[0]))?.outcome === 'blocked') break;

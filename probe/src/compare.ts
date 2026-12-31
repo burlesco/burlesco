@@ -16,7 +16,7 @@ const list = (xs: string[]) => [...new Set(xs)].sort().join(', ') || '-';
 const FIELDS: Record<string, (g: GenreFinding) => string> = {
   Paywall: g => g.kind ? `${g.paywall}, ${g.kind}` : g.paywall,
   Trigger: g => list(g.triggers.map(t => t.kind)),
-  Allowance: g => !g.triggers.some(t => t.kind === 'allowance') ? '-' : `${sizeOf(g.allowance)}${g.allowance.countedBy ? `, counted by the ${g.allowance.countedBy}` : ''}`,
+  Allowance: g => !g.triggers.some(t => t.kind === 'allowance') ? '-' : sizeOf(g.allowance),
   Appears: g => list(g.moments),
   Concealment: g => list(g.concealments),
   Releases: g => list(g.releases.filter(r => r.worked).map(r => r.name)),

@@ -1,5 +1,5 @@
 // What the visits to one article say together: its verdict, and how the Paywall works on it.
-import { drawnOver, isFirstVisit, isReader, type ArticleFinding, type VisitFinding } from './findings.ts';
+import { drawnOver, isFirstVisit, isReader, isTurnedAway, type ArticleFinding, type VisitFinding } from './findings.ts';
 import { DELIVERED, DRAWN_OVER, judgeVisit, movedTo, TOO_SHORT, unusable } from './judge-visit.ts';
 import { REGISTER } from './page.ts';
 import { declaredFree, isLong, isShort, isWhole, referenceFor, type Read, type Reference } from './reference.ts';
@@ -27,10 +27,12 @@ function extentOf(ref: Reference, visits: VisitFinding[], firstBlocked: VisitFin
   }
   if (isLong(ref) || isWhole(ref) || visits.some(v => v.outcome === 'readable')) return 'whole';
   if (visits.some(endsShort)) return 'teaser';
+  // A Paywall drawn over the text, or fading it out, hides where that text stops.
+  const { clipped = 0, blurred = 0, faded = 0, hidden = 0, absent = 0 } = firstBlocked.states;
+  const over = drawnOver(firstBlocked), obscured = over + clipped + blurred + faded > hidden + absent;
   // The reader was cut off before a point that other readers got past.
-  if (drawnOver(firstBlocked) <= DRAWN_OVER && asReader.some(v => v.outcome === 'unclear')) return 'whole';
-  // A Paywall drawn over the text hides where that text stops.
-  return isShort(ref) || ref.words < BRIEF || drawnOver(firstBlocked) > DRAWN_OVER || visits.some(v => v.outcome === 'unclear') ? 'unknown' : 'whole';
+  if (over <= DRAWN_OVER && asReader.some(v => v.outcome === 'unclear')) return 'whole';
+  return isShort(ref) || ref.words < BRIEF || over > DRAWN_OVER || obscured || visits.some(v => v.outcome === 'unclear') ? 'unknown' : 'whole';
 }
 
 export function judgeArticle(reads: Read[], common: Set<string>, promos: Set<string>): ArticleFinding {
@@ -44,7 +46,7 @@ export function judgeArticle(reads: Read[], common: Set<string>, promos: Set<str
   const asReader = visits.filter(isReader);
   // Turned away from an article that other readers got: that is a Paywall at work.
   if (asReader.some(v => v.outcome === 'readable')) for (const v of asReader)
-    if (v.turnedAway) Object.assign(v, { outcome: 'blocked', cause: 'withheld', moment: 'server', states: { absent: 1 } });
+    if (isTurnedAway(v)) Object.assign(v, { outcome: 'blocked', cause: 'withheld', moment: 'server', states: { absent: 1 } });
   const used = asReader.filter(v => v.outcome !== 'unusable');
   const blocked = used.filter(v => v.outcome === 'blocked');
   const fresh = used.filter(isFirstVisit);
@@ -86,7 +88,7 @@ export function judgeArticle(reads: Read[], common: Set<string>, promos: Set<str
   out.promptText = firstBlocked.prompt?.text.slice(0, 200) ?? null;
 
   const works = (v: VisitFinding) => v.outcome === 'readable' && ref.words >= TOO_SHORT;
-  if (out.concealment && firstBlocked.inDocument >= DELIVERED) out.releases.push({ name: 'read-html', works: true });
+  if (out.concealment && firstBlocked.inHtml >= DELIVERED) out.releases.push({ name: 'read-html', works: true });
   if (out.blockedWhen === 'after-allowance') out.releases.push({ name: 'clear-storage', works: !out.serverCounts });
   for (const name of tried) out.releases.push({ name, works: visits.some(v => v.condition === name && works(v)) });
 

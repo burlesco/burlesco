@@ -75,3 +75,12 @@ test('long strings in page data are read quickly', () => {
     assert.ok(performance.now() - started < 1500, `${junk.slice(0, 6)} took ${performance.now() - started} ms`);
   }
 });
+
+test('a feed whose items keep their headline and link a level down is still a feed', () => {
+  const items = ['a', 'b', 'c'].map(id => ({ id, type: 'materia', content: { title: `Título ${id}`, summary: prose(id, 1)[0], url: `https://j.com/${id}` } }));
+  assert.equal(wordCount(articleInData({ items }, runSet(prose('a', 1)))), wordCount(prose('a', 1)));
+  // Photos among the paragraphs, with links and titles of their own, don't make the article a feed.
+  const body = prose('mine', 6).map(content => ({ type: 'text', content }));
+  const photo = (n: number) => ({ type: 'image', url: `/${n}.jpg`, title: `Foto ${n}` });
+  assert.equal(wordCount(articleInData({ content_elements: [body[0], photo(1), ...body.slice(1), photo(2)] }, runSet(prose('mine', 1)))), wordCount(prose('mine', 6)));
+});

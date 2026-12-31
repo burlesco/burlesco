@@ -1,12 +1,11 @@
 // Opens articles in Firefox and records evidence. Makes no judgement about it.
 import puppeteer, { type Browser, type BrowserContext, type Page } from 'puppeteer-core';
-import { acceptConsent, capture, dismissOverlay, expandArticle, PAY, REGISTER, sample } from './page.ts';
+import { acceptConsent, capture, dismissOverlay, expandArticle, sample, PROMPT } from './page.ts';
 import type { Capture, Condition, Genre, Sample, Visit } from './types.ts';
 import { PAYWALL_REQUEST } from './vendors.ts';
 
 const FIREFOX = process.env.FIREFOX_PATH ?? '/Applications/Firefox.app/Contents/MacOS/firefox';
 const GOOGLEBOT = 'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)';
-const PROMPT = `${PAY}|${REGISTER}`;
 
 export type Timing = { settleMs: number; scrollSteps: number; scrollPauseMs: number };
 /** Most Paywalls are drawn a few seconds after load; under 7 s reads the page as open. */

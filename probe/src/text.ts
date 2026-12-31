@@ -3,6 +3,7 @@
 // matter how each source splits its paragraphs.
 import { Readability } from '@mozilla/readability';
 import { parseHTML } from 'linkedom';
+import { isElement, pageData } from './page-data.ts';
 
 export const tokens = (s: string): string[] => s.toLowerCase().normalize('NFKC').match(/[\p{L}\p{N}]+/gu) ?? [];
 export const wordCount = (paras: string[]) => paras.reduce((n, p) => n + tokens(p).length, 0);
@@ -53,30 +54,20 @@ const splitBody = (s: string) => {
   return parts.map(withoutCode).filter(p => p);
 };
 
-export function parseJsonish(text: string): unknown {
-  try { return JSON.parse(text); } catch { /* maybe an assignment */ }
-  const m = text.match(/^[^={]*?=\s*("[\s\S]*"|\{[\s\S]*\}|\[[\s\S]*\])\s*;?[\s\S]{0,40}$/);
-  if (!m) return null;
-  try {
-    const v = JSON.parse(m[1]);
-    if (typeof v !== 'string') return v;
-    try { return JSON.parse(v); } catch { return JSON.parse(decodeURI(v)); }
-  } catch { return null; }
-}
-
 export function readPage(html: string): PageFacts {
   const none: PageFacts = { title: '', description: '', types: [], articleLike: false, free: null, declaredWords: null, body: [], section: '', article: [], embedded: [] };
   if (!/<\w/.test(html)) return none;
   const { document } = parseHTML(/<html/i.test(html) ? html : `<!doctype html><html><head></head><body>${html}</body></html>`);
   const meta = (k: string) => document.querySelector(`meta[property="${k}"], meta[name="${k}"]`)?.getAttribute('content') ?? '';
   const nodes: Record<string, any>[] = [];
-  const embedded: unknown[] = [];
+  const scripts: string[] = [];
   const flatten = (n: any) => { if (Array.isArray(n)) n.forEach(flatten); else if (n && typeof n === 'object') { nodes.push(n); flatten(n['@graph'] ?? null); if (n.mainEntity) flatten(n.mainEntity); } };
   for (const s of document.querySelectorAll('script')) {
     const text = s.textContent ?? '';
     if (/ld\+json/i.test(s.getAttribute('type') ?? '')) { try { flatten(JSON.parse(text.replace(/[\u0000-\u001f]+/g, ' '))); } catch { /* broken JSON-LD is common */ } }
-    else if (text.length > 1000 && !s.getAttribute('src')) { const v = parseJsonish(text.trim()); if (v) embedded.push(v); }
+    else if (!s.getAttribute('src')) scripts.push(text);
   }
+  const embedded = pageData(scripts);
   const typesOf = (n: any) => [n['@type'] ?? []].flat().map(String);
   const main = nodes.find(n => typesOf(n).some(t => /Article|Posting|Report|Review|Analysis/i.test(t)));
   const types = main ? typesOf(main) : [];
@@ -125,7 +116,10 @@ export function articleInData(root: unknown, anchors: Set<string>): string[] {
     return out;
   };
   // A list of teasers, each with its own link and headline, is a feed, not an article.
-  const isFeed = (v: unknown) => Array.isArray(v) && v.filter(x => x && typeof x === 'object' && Object.keys(x).some(k => /^(web_?)?url$|link|href|canonical|slug|path|publi[sc]/i.test(k)) && Object.keys(x).some(k => HEADLINE.test(k))).length >= 2;
+  const LINK = /^(web_?)?url$|link|href|canonical|slug|path|publi[sc]/i;
+  const hasKey = (v: unknown, key: RegExp, depth = 3): boolean => !!v && typeof v === 'object' && !Array.isArray(v) && depth > 0
+    && Object.entries(v).some(([k, x]) => (key.test(k) && !!x) || hasKey(x, key, depth - 1));
+  const isFeed = (v: unknown[]) => { const items = v.filter(x => x && typeof x === 'object'); return items.filter(x => hasKey(x, LINK) && hasKey(x, HEADLINE)).length >= Math.max(2, items.length / 2); };
   let best: string[] = [];
   const consider = (p: string[]) => { const u = [...new Set(p)]; if (wordCount(u) > wordCount(best) && wordCount(u) < 15000) best = u; };
   const visit = (v: unknown, lists: unknown[][]) => {
@@ -134,7 +128,7 @@ export function articleInData(root: unknown, anchors: Set<string>): string[] {
       consider(prose(v));
       const near = lists.at(-1);
       if (near && !isFeed(near)) consider(prose(near));
-    } else if (Array.isArray(v)) v.forEach(x => visit(x, [...lists, v]));
+    } else if (Array.isArray(v)) v.forEach(x => visit(x, isElement(v) ? lists : [...lists, v]));
     else if (v && typeof v === 'object') Object.values(v).forEach(x => visit(x, lists));
   };
   visit(root, []);

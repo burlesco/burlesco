@@ -1,6 +1,5 @@
 // What the articles of one Genre say together: is there a Paywall, and what triggers it?
 import { isFirstVisit, isSpent, lastFreeVisit, type ArticleFinding, type GenreFinding } from './findings.ts';
-import { NOT_ARTICLE } from './judge-visit.ts';
 import type { Genre } from './types.ts';
 
 export function judgeGenre(genre: Genre, all: ArticleFinding[]): GenreFinding {
@@ -31,7 +30,7 @@ export function judgeGenre(genre: Genre, all: ArticleFinding[]): GenreFinding {
   // Articles read, not opened: one that was blocked for its own sake, or failed to load, wasn't read.
   const readTo = seq.filter(s => s.v.outcome === 'readable' && (!hit || s.v.position < hit.v.position)).length;
   // Pages that failed after the last good one may be an Allowance the Publication enforces some other way.
-  const lost = mine.flatMap(a => a.visits).filter(v => v.condition === 'sequence' && v.outcome === 'unusable' && v.reason !== NOT_ARTICLE && v.position > Math.max(0, ...seq.map(s => s.v.position))).length;
+  const lost = mine.flatMap(a => a.visits).filter(v => v.condition === 'sequence' && v.outcome === 'unusable' && v.problem !== 'not-article' && v.position > Math.max(0, ...seq.map(s => s.v.position))).length;
   const allowance: GenreFinding['allowance'] = { free: null, atLeast: readTo, atMost: null, countedBy: null };
   if (hit) {
     const control = hit.a.visits.filter(v => v.condition === 'fresh' && v.order > hit.v.order && v.outcome !== 'unusable');
@@ -68,9 +67,13 @@ export function judgeGenre(genre: Genre, all: ArticleFinding[]): GenreFinding {
   const hinted = paywall === 'no' && mine.some(a => a.vendors.length > 0 || a.declaredFree === false);
   if (hinted) notes.push(`nothing was blocked, but the pages load a Paywall vendor or declare articles as paid: an Allowance larger than the ${allowance.atLeast} article(s) read in a row is possible`);
   if (lost) notes.push(`the last ${lost} page(s) opened in a row gave no article, so an Allowance can't be ruled out`);
+  // One count can cover the whole Publication: used up on the other Genre, it blocks this one from its first article.
+  const others = all.filter(a => a.genre !== genre);
+  const overshadowed = always.length > 0 && !counted && others.some(a => a.serverCounts || isSpent(a)) && always.every(a => a.visits.every(v => v.outcome !== 'blocked' || v.order > lastFreeVisit(all)));
+  if (overshadowed) notes.push('visited only after an Allowance counted by the server ran out on the other Genre, which may be what blocked these articles');
   const inferred = paywalled.filter(a => a.inferred).length;
   if (inferred) notes.push(`${inferred} article(s) judged from a very short text, declared as paid and followed by a prompt`);
-  const confidence = judged.length >= 3 && settled >= 0.75 && !varies && !spent.length && !hinted && !inferred && !lost && (paywall === 'no' || prompted >= paywalled.length / 2) ? 'high' : judged.length >= 2 && settled >= 0.5 ? 'medium' : 'low';
+  const confidence = judged.length >= 3 && settled >= 0.75 && !varies && !spent.length && !hinted && !inferred && !lost && !overshadowed && (paywall === 'no' || prompted >= paywalled.length / 2) ? 'high' : judged.length >= 2 && settled >= 0.5 ? 'medium' : 'low';
   return {
     genre, articles: mine.length, mix, paywall, kind: !paywalled.length ? null : soft === paywalled.length ? 'soft' : soft === 0 ? 'hard' : 'mixed',
     triggers, allowance, moments: [...new Set(paywalled.map(a => a.moment).filter(m => m !== null))],

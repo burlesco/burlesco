@@ -37,9 +37,9 @@ export function analyse(publication: string, visits: Visit[], movedTo: string | 
   const articles = analyseArticles(visits);
   const doubt = (a: ArticleFinding, why: string) => Object.assign(a, { verdict: 'inconclusive', why: [why] });
   // With the server's count used up, "no Release worked" says nothing about the article.
-  for (const mine of Object.values(Object.groupBy(articles, a => a.genre))) {
-    if (!mine.some(a => a.serverCounts)) continue;
-    const lastFree = lastFreeVisit(mine);
+  // One count can cover both Genres.
+  if (articles.some(a => a.serverCounts)) for (const mine of Object.values(Object.groupBy(articles, a => a.genre))) {
+    const lastFree = lastFreeVisit(mine.some(a => a.serverCounts) ? mine : articles);
     for (const a of mine) if (a.verdict === 'hard' && a.visits.every(v => v.order > lastFree)) doubt(a, 'only visited after the server\'s count ran out');
   }
   for (const a of articles) if (a.verdict === 'hard' && isSpent(a)) doubt(a, 'the prompt says the Allowance was already used up');

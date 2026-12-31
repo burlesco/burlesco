@@ -43,7 +43,7 @@ To be surer of an answer, run the probe twice and compare. Whatever the two runs
 
 A visit only records evidence: the HTML, page data, what was visible, prompts, screenshots. The judgement comes afterwards, by comparing the text a reader could see with the fullest copy of the same article that any visit received.
 
-A subscription prompt alone proves nothing, since open articles have them too. When a prompt follows text the reader can see in full, the probe needs to know whether that text is the whole article. It is when its length matches the one the page declares, or when it has 500 words or more. It is a teaser when the page declares a much longer text, or when it has fewer than 100 words and is declared as paid; that last case is noted, and lowers the confidence. Otherwise the verdict is *inconclusive*, even if the same prompt also appears beside whole articles.
+A subscription prompt alone proves nothing, since open articles have them too. When a prompt follows text the reader can see in full, the probe needs to know whether that text is the whole article. It is when its length matches the one the page declares, or when it has 500 words or more. It is a teaser when the page declares a much longer text, or when it has fewer than 100 words and is declared as paid; that last case is noted, and lowers the confidence. Otherwise the verdict is *inconclusive*, even if the same prompt also appears beside whole articles. The same goes for fewer than 500 words that are covered, clipped, blurred or faded: what is under the Paywall may be only a teaser.
 
 When something else gets in the way (a Consent wall, a Bot wall, a page that isn't an article), the verdict is *inconclusive*, not a guess.
 
@@ -63,6 +63,6 @@ Add the situation to `test/site.ts` as a page with a known answer, see the test 
 
 - `src/discover.ts` finds articles; `src/experiment.ts` decides which visits to make
 - `src/browser.ts` and `src/page.ts` make one visit
-- `src/text.ts` gets article text out of HTML and data; `src/reference.ts` picks the fullest copy
+- `src/text.ts` and `src/page-data.ts` get article text out of HTML and data; `src/reference.ts` picks the fullest copy
 - `src/judge-visit.ts`, `src/judge-article.ts` and `src/judge-genre.ts` judge, each from the findings of the one before; `src/analyse.ts` runs them
 - `src/compare.ts` compares two runs
