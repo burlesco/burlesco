@@ -4,7 +4,7 @@ import { sizeOf, type GenreFinding, type PublicationFinding } from './findings.t
 import type { Run } from './store.ts';
 import { GENRES } from './types.ts';
 
-export type RunFindings = Partial<Run> & { findings: PublicationFinding[] };
+export type RunFindings = Pick<Run, 'address'> & { findings: PublicationFinding[] };
 export type Agreement = {
   publication: string; genre: string; fields: Record<string, string>;
   /** Articles both runs judged, and the ones they judged differently. */

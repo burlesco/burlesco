@@ -10,7 +10,7 @@ const run = (kind: 'soft' | 'hard' | null, verdicts: string[], concealments: str
 });
 
 test('what two runs agree on stands', () => {
-  const text = compareRuns({ findings: [run('soft', ['soft', 'open'])] }, { findings: [run('soft', ['soft', 'open'])] });
+  const text = compareRuns({ address: null, findings: [run('soft', ['soft', 'open'])] }, { address: null, findings: [run('soft', ['soft', 'open'])] });
   assert.match(text, /jornal, news[\s\S]*\| Paywall \| yes, soft \|[\s\S]*2 of 2 shared/);
   assert.doesNotMatch(text, /inconclusive/);
 });
@@ -23,6 +23,6 @@ test('what two runs disagree on is inconclusive', () => {
 });
 
 test('runs that name different concealments do not agree', () => {
-  const text = compareRuns({ findings: [run('soft', ['soft'], ['removal'])] }, { findings: [run('soft', ['soft'], ['overlay (covered)'])] });
+  const text = compareRuns({ address: null, findings: [run('soft', ['soft'], ['removal'])] }, { address: null, findings: [run('soft', ['soft'], ['overlay (covered)'])] });
   assert.match(text, /\| Concealment \| inconclusive \(removal \/ overlay \(covered\)\)/);
 });

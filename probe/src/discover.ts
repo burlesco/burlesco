@@ -14,10 +14,11 @@ export const httpGet: Fetch = async url => {
   } catch { return null; }
 };
 
-const OPINION = /\/(opiniao|opini[oó]n|opinion|opinie|colunas?|colunistas?|blogs?|editoriais|editorial|artigos?|cronicas?|opiniao-[\w-]+|ponto-de-vista)(\/|-|$)/i;
+const OPINION = /^(opiniao|opini[oó]n|opinion|opinie|colunas?|colunistas?|blogs?|editoriais|editorial|cronicas?|(opiniao|colunas?|blogs?)-[\w-]+|ponto-de-vista)$/i;
 const NOT_ARTICLE = /\/(web-?stories|videos?|podcasts?|programas|galerias?|fotos?|fotogaleria|ao-vivo|live|tags?|autor(es)?|author|newsletters?|infograficos?|especia(l|is)|assine|assinatura|login|busca|search)(\/|$)|\.(png|jpe?g|gif|svg|webp|ico|css|js|xml|json|pdf|mp4)$/i;
 
-export const genreOf = (url: string): Genre => OPINION.test(new URL(url).pathname) ? 'opinion' : 'news';
+/** Judged by the sections in the address; the last part is the article's own title. */
+export const genreOf = (url: string): Genre => new URL(url).pathname.split('/').filter(Boolean).slice(0, -1).some(s => OPINION.test(s)) ? 'opinion' : 'news';
 
 /** Does the address look like one article, rather than a section, a video or a gallery? */
 export function looksLikeArticle(url: string): boolean {

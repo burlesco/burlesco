@@ -41,16 +41,16 @@ export const CASES: Record<string, Case> = {
   'open-gaps': id => ({ body: article(id, `<div style="display:none"><p>${prose(id + 'resumo', 2).join(' ')}</p></div>${ps(id)}`).replace(/(<p>[^<]*<\/p>\n){2}/, m => `${m}<blockquote style="display:none">${prose(id + 'post', 1)}</blockquote><blockquote class="twitter-tweet">${prose(id + 'tweet', 2).join(' ')}</blockquote>`) }),
   short: id => ({ body: article(id, ps(id, 4)) }),
   // Traps: none of these keep text from the reader.
-  'open-banner': id => ({ body: `<header><a>Assine</a> <a>Já é assinante? Entre com sua conta</a></header>${article(id)}<section style="height:220px;padding:20px">Assine nossa newsletter e receba conteúdo exclusivo para assinantes toda manhã.</section>` }),
+  'open-prompt': id => ({ body: `<header><a>Assine</a> <a>Já é assinante? Entre com sua conta</a></header>${article(id)}<section style="height:220px;padding:20px">Assine nossa newsletter e receba conteúdo exclusivo para assinantes toda manhã.</section>` }),
   // Declares every article as paid, and sells electronic signatures below them.
   'open-mislabelled': id => ({ body: `${article(id)}<section style="height:260px;padding:20px"><p>Assinatura digital: o que é e como fazer. Compare as melhores plataformas de assinatura eletrônica de 2026.</p></section><section style="height:260px;padding:20px"><p>Assine documentos pelo celular em segundos. Patrocinado por Assina Fácil</p></section>`, ld: { isAccessibleForFree: false } }),
   'open-newsletter': id => ({ body: `${article(id)}<div id="nl" style="position:fixed;inset:0;background:#000c"><div style="background:#fff;margin:150px;padding:50px"><p>Receba as notícias do dia na sua caixa de entrada, sem custo nenhum.</p><button aria-label="Fechar" onclick="document.getElementById('nl').remove()">×</button></div></div>` }),
   'open-consent': id => ({ body: `${article(id)}<div id="ck" style="position:fixed;inset:0;background:#fff;padding:150px"><p>Usamos cookies para melhorar a sua experiência. Leia a política de privacidade.</p><button onclick="document.getElementById('ck').remove()">Aceitar todos</button></div>` }),
   'open-expander': id => ({ body: `${article(id).replace('id="text"', 'id="text" style="max-height:300px;overflow:hidden"')}<button onclick="document.getElementById('text').style.maxHeight='none';this.remove()">Leia mais</button>` }),
   'open-promos': id => ({ body: article(id) + promo(1) + inShadow(promo(2)) }),
-  // From the third article on, a large banner that covers nothing the reader can't
+  // From the third article on, a large prompt that covers nothing the reader can't
   // scroll away from it. Only the long articles show that it is just an ad.
-  'open-brief-banner': id => ({ body: `${article(id, ps(id, /[13579]$/.test(id) ? 14 : 3))}<div style="height:900px"></div><script>${count('cookie')} if (n > 2) document.body.insertAdjacentHTML('beforeend', ${JSON.stringify(`<div style="position:fixed;bottom:0;left:0;right:0;height:35%;background:#44c">${OFFER}</div>`)});</script>` }),
+  'open-brief-prompt': id => ({ body: `${article(id, ps(id, /[13579]$/.test(id) ? 14 : 3))}<div style="height:900px"></div><script>${count('cookie')} if (n > 2) document.body.insertAdjacentHTML('beforeend', ${JSON.stringify(`<div style="position:fixed;bottom:0;left:0;right:0;height:35%;background:#44c">${OFFER}</div>`)});</script>` }),
   // Nothing can be concluded from these.
   'brief-offer': id => ({ body: article(id, ps(id, 3)) + INLINE }),
   'teaser-long': id => ({ body: article(id, ps(id, 6)) + INLINE }),

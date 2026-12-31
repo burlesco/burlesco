@@ -42,7 +42,7 @@ function write(dir: string, findings: PublicationFinding[]) {
 function judgeAgain(dir: string) {
   const names = readdirSync(dir).filter(n => existsSync(join(dir, n, 'visits')));
   if (!names.length) throw new Error(`${dir} holds no visits: give the folder of a whole run`);
-  return names.map(n => analyse(n, loadVisits(join(dir, n, 'visits')), loadRun(dir).movedTo?.[n]));
+  return names.map(n => analyse(n, loadVisits(join(dir, n, 'visits')), loadRun(dir).movedTo[n]));
 }
 
 if (!positionals.length) {

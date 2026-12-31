@@ -53,6 +53,7 @@ When something else gets in the way (a Consent wall, a Bot wall, a page that isn
 - An Allowance counted per IP address may already be used up when the run starts. If the prompt says so, the report does too; its size then needs another network or another day.
 - An Allowance larger than `--sequence` isn't reached, and looks like no Paywall. Nor is one the server counts, when the whole run opens fewer articles than it allows. If the pages load a Paywall vendor or declare articles as paid, the report says so and lowers its confidence.
 - *Every article* means every article visited, normally twice `--articles`. A Publication that leaves only a few open may look the same.
+- Text that a script removed, leaving only a prompt that whole articles show too, is *inconclusive*: that prompt may be an ad.
 - *Hard* means that no Release tried here worked. An endpoint that serves the full text to a request the page never makes would go unnoticed.
 - A teaser of 500 words or more, on a Publication that doesn't declare its articles' length, is taken for the whole article.
 - A teaser with no prompt after it, not declared as paid and with no declared length, looks like a short open article.

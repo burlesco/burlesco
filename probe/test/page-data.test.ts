@@ -17,6 +17,10 @@ test('reads the article from a script that sets several things', () => {
   assert.equal(found(`<script>window.__STATE__ = ${data}</script>`), wordCount(mine));
 });
 
+test('reads the article from a list that is the whole of a script, as Nuxt sends it', () => {
+  assert.equal(found(`<script type="application/json" id="__NUXT_DATA__">${JSON.stringify([{ title: 1, body: 2 }, 'Minha', ...mine])}</script>`), wordCount(mine));
+});
+
 test('reads the article from the rows Next.js sends, cut at any point', () => {
   const rows = `0:["$","html",null,{"lang":"pt"}]\n5:["$","div",null,{"children":${JSON.stringify(mine.map(children => ['$', 'p', null, { children }]))}}]\n`;
   const cut = [rows.slice(0, 700), rows.slice(700, 1500), rows.slice(1500)];

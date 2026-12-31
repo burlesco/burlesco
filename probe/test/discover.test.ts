@@ -35,7 +35,8 @@ test('sections, stories and galleries are not articles', () => {
   for (const path of ['/politica/', '/webstories/politica/2026/10/quem-foi-fulano-de-tal/', '/videos/veja-o-gol-da-final', '/politica/blog-do-fulano/'])
     assert.equal(looksLikeArticle('https://j.com' + path), false, path);
   assert.equal(looksLikeArticle('https://j.com/politica/2026/10/texto.shtml'), true);
-  assert.equal(genreOf('https://j.com/colunas/fulano/2026/10/texto.shtml'), 'opinion');
+  for (const path of ['colunas/fulano/2026/10/texto.shtml', 'blog-do-fulano/um-dois-tres', 'opiniao-e-analise/artigos/um-dois-tres']) assert.equal(genreOf(`https://j.com/${path}`), 'opinion', path);
+  for (const path of ['artigo/economia-cresce-de-novo', 'economia/colunas-de-som-ficam-mais-caras', 'cidade/blogs-ajudam-a-achar-emprego']) assert.equal(genreOf(`https://j.com/${path}`), 'news', path);
 });
 
 test('a Publication whose homepage redirects is followed to its new address', async () => {

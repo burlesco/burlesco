@@ -48,7 +48,7 @@ function nextRows(scripts: string[]): unknown[] {
 }
 
 export function pageData(scripts: string[]): unknown[] {
-  const whole = scripts.filter(s => s.length > 1000 && !s.includes('__next_f')).flatMap(s => parseJsonish(s.trim()) ?? jsonIn(s));
+  const whole = scripts.filter(s => s.length > 1000 && !s.includes('__next_f')).flatMap(s => { const v = parseJsonish(s.trim()); return v ? [v] : jsonIn(s); });
   const rows = nextRows(scripts);
   return rows.length ? [...whole, ...rows] : whole;
 }

@@ -31,7 +31,7 @@ const judge = (make: (n: number, condition: Condition, again: boolean) => Made) 
   (['fresh', 'fresh', ...RELEASES] as const).map((condition, i) => visit(n, { condition, ...make(n, condition, i === 1) }))));
 const text = (n: number, paragraphs: number) => prose(`artigo ${n}`, paragraphs);
 
-test('a long teaser with an offer after it is not an open article', () => {
+test('a long teaser with a prompt after it is not an open article', () => {
   for (const paragraphs of [5, 6, 8]) {
     const f = judge(n => ({ sent: text(n, paragraphs), prompt: true }));
     assert.equal(f.paywall, 'unknown', JSON.stringify(f.genres));
@@ -39,12 +39,12 @@ test('a long teaser with an offer after it is not an open article', () => {
   }
 });
 
-test('the same offer under a teaser, once a declared length shows text is missing, is a Hard paywall', () => {
+test('the same prompt under a teaser, once a declared length shows text is missing, is a Hard paywall', () => {
   const f = judge(n => ({ sent: text(n, 5), prompt: true, ld: { wordCount: 900 } }));
   assert.equal(f.genres[0].kind, 'hard', JSON.stringify(f.genres));
 });
 
-test('a whole article declared as paid, with an offer below it, is not a Hard paywall', () => {
+test('a whole article declared as paid, with a prompt below it, is not a Hard paywall', () => {
   for (const ld of [{ isAccessibleForFree: false }, { isAccessibleForFree: false, wordCount: 900 }]) {
     const f = judge(n => ({ sent: text(n, 20), prompt: true, ld }));
     assert.equal(f.paywall, 'no', JSON.stringify(f.genres));
@@ -52,13 +52,13 @@ test('a whole article declared as paid, with an offer below it, is not a Hard pa
   }
 });
 
-test('complete briefs with an offer below them are inconclusive, unless their length is declared', () => {
+test('complete briefs with a prompt below them are inconclusive, unless their length is declared', () => {
   const brief = (ld?: Record<string, unknown>) => judge(n => ({ sent: text(n, 3), prompt: true, ld }));
   assert.equal(brief().paywall, 'unknown');
   assert.equal(brief({ wordCount: 135 }).paywall, 'no');
 });
 
-test('a teaser whose offer failed to appear once is not an open article', () => {
+test('a teaser whose prompt failed to appear once is not an open article', () => {
   for (const ld of [undefined, { isAccessibleForFree: false }]) for (const paragraphs of [2, 3]) {
     const f = judge((n, _c, again) => ({ sent: text(n, paragraphs), prompt: !again, ld }));
     assert.notEqual(f.paywall, 'no', JSON.stringify(f.genres));
@@ -73,7 +73,7 @@ test('Hard judged from a very short text alone is not reported with high confide
   assert.match(f.genres[0].notes.join(), /declared as paid/);
 });
 
-test('an offer covering 200 to 500 words of unknown length may cover only a teaser', () => {
+test('a prompt covering 200 to 500 words of unknown length may cover only a teaser', () => {
   const f = judge(n => ({ sent: text(n, 6), shown: [], hiddenAs: 'covered', prompt: true }));
   assert.ok(f.articles.every(a => a.verdict === 'inconclusive'), JSON.stringify(f.articles[0]));
 });
@@ -127,7 +127,7 @@ test('the size of an Allowance counts the articles read, not the ones opened', (
   }
 });
 
-test('an offer seen beside whole articles does not prove a short text whole', () => {
+test('a prompt seen beside whole articles does not prove a short text whole', () => {
   const f = judge(n => ({ sent: text(n, n < 3 ? 14 : 3), prompt: true }));
   assert.deepEqual(f.articles.map(a => a.verdict), ['open', 'open', 'inconclusive', 'inconclusive']);
 });
@@ -261,4 +261,14 @@ test('judging after every visit gives the same answer as judging once', () => {
   const strip = (f: ReturnType<typeof analyse>) => f.articles.map(a => [a.verdict, a.referenceWords, a.concealment]);
   assert.deepEqual(strip(analyse('jornal', bit)), strip(analyse('jornal', make())));
   assert.ok(analyse('jornal', bit).articles[0].referenceWords > 300);
+});
+
+test('a few articles that may be paid keep "no Paywall" from being certain', async () => {
+  const some = (made: (n: number) => Made) => plan(n => n % 5 === 0 ? made(n) : { sent: text(n, 14) });
+  const unmarked = await some(n => ({ sent: text(n, 1), prompt: true }));
+  assert.ok(unmarked.genres.every(g => g.confidence !== 'high'), JSON.stringify(unmarked.genres));
+  for (const made of [{ ld: { isAccessibleForFree: false } }, { status: 402 }]) {
+    const f = await some(n => ({ sent: text(n, 4), prompt: true, ...made }));
+    assert.equal(f.paywall, 'unknown', JSON.stringify(f.genres));
+  }
 });

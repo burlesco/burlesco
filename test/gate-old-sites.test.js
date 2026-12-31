@@ -24,7 +24,7 @@ const STORED_IDS = [
 // of each of its @match patterns. Resource hosts it @matched only so
 // @webRequest could reach them (fivewall, infoglobo, netdeal, tinypass,
 // clicrbs APIs) are not Publications.
-const USERSCRIPT_SITES = {
+const USERSCRIPT_PUBLICATIONS = {
   bloomberg: ['https://www.bloomberg.com/'],
   correiopopular: ['https://correio.rac.com.br/'],
   nsctotal: ['https://www.nsctotal.com.br/'],
@@ -80,7 +80,7 @@ test('every id stored by the old options page has a Rule', () => {
 
 test('every Publication the old userscript served has a Rule matching its pages', () => {
   const missing = [];
-  for (const [id, pages] of Object.entries(USERSCRIPT_SITES)) {
+  for (const [id, pages] of Object.entries(USERSCRIPT_PUBLICATIONS)) {
     const rule = byId.get(id);
     for (const page of pages) {
       const covered = rule?.matches.some(p => matchPatternToRegExp(p).test(page));

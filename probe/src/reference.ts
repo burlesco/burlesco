@@ -1,10 +1,14 @@
 // The text each visit is measured against: the fullest copy of the article
 // that any visit received.
 import { articleInData, readPage, runs, tokens, wordCount, type PageFacts } from './text.ts';
-import type { Visit } from './types.ts';
+import type { Condition, Visit } from './types.ts';
 
 /** `declared` is the length in words that the page's metadata gives. */
 export type Reference = { paras: string[]; words: number; from: string | null; declared: number | null };
+
+/** Where a copy of the text can come from, the cleanest first. */
+const SOURCES = ['document', 'metadata', 'data', 'page'] as const;
+type Source = typeof SOURCES[number];
 
 export type Read = { visit: Visit; raw: PageFacts; rendered: PageFacts; data: string[]; /** The clues `data` was found with. */ clues: string };
 
@@ -48,9 +52,9 @@ export function referenceFor(reads: Read[], common: Set<string>): Reference {
   const anchors = new Set(reads.flatMap(r => [...shown(r), ...clean(r.raw.article).slice(0, 4), ...clean(r.rendered.article).slice(0, 4), r.raw.description]).flatMap(runs));
   const clues = [...anchors].join('|');
   const declared = Math.max(0, ...reads.map(r => r.raw.declaredWords ?? r.rendered.declaredWords ?? 0)) || null;
-  type Copy = { paras: string[]; from: string; words: number };
+  type Copy = { paras: string[]; source: Source; condition: Condition; words: number };
   const all: Copy[] = [];
-  const add = (from: string, ps: string[]) => { const paras = clean(ps), words = wordCount(paras); if (words) all.push({ paras, from, words }); };
+  const add = (source: Source, condition: Condition, ps: string[]) => { const paras = clean(ps), words = wordCount(paras); if (words) all.push({ paras, source, condition, words }); };
   for (const r of reads) {
     const c = r.visit.condition;
     // Later visits bring more clues, and the answer must not depend on when it was first asked.
@@ -59,10 +63,10 @@ export function referenceFor(reads: Read[], common: Set<string>): Reference {
       const found = [...r.visit.data.map(d => { try { return JSON.parse(d.text); } catch { return null; } }), ...r.raw.embedded].map(j => articleInData(j, anchors));
       r.data = found.sort((a, b) => wordCount(b) - wordCount(a))[0] ?? [];
     }
-    add(`document (${c})`, r.raw.article);
-    add(`page (${c})`, r.rendered.article);
-    add(`metadata (${c})`, r.raw.body.length ? r.raw.body : r.rendered.body);
-    add(`data (${c})`, r.data);
+    add('document', c, r.raw.article);
+    add('page', c, r.rendered.article);
+    add('metadata', c, r.raw.body.length ? r.raw.body : r.rendered.body);
+    add('data', c, r.data);
   }
   if (!all.length) return { paras: [], words: 0, from: null, declared };
   const longest = Math.max(...all.map(c => c.words));
@@ -70,7 +74,7 @@ export function referenceFor(reads: Read[], common: Set<string>): Reference {
   // that hold only the article over a rendered page, which may hold more.
   const matching = declared ? all.filter(c => c.words > declared * 0.75 && c.words < declared * 1.3) : [];
   const pool = matching.length ? matching : all.filter(c => c.words >= longest * 0.7);
-  const rank = (c: Copy) => ['document', 'metadata', 'data', 'page'].findIndex(k => c.from.startsWith(k));
+  const rank = (c: Copy) => SOURCES.indexOf(c.source);
   const pick = pool.sort((a, b) => rank(a) - rank(b) || b.words - a.words)[0];
-  return { paras: pick.paras, words: pick.words, from: pick.from, declared };
+  return { paras: pick.paras, words: pick.words, from: `${pick.source} (${pick.condition})`, declared };
 }
