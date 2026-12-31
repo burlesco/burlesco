@@ -6,14 +6,14 @@ import type { Visit } from './types.ts';
 /** `declared` is the length in words that the page's metadata gives. */
 export type Reference = { paras: string[]; words: number; from: string | null; declared: number | null };
 
-export type Read = { visit: Visit; raw: PageFacts; rendered: PageFacts; data: string[] };
+export type Read = { visit: Visit; raw: PageFacts; rendered: PageFacts; data: string[]; /** The clues `data` was found with. */ clues: string };
 
 const facts = new WeakMap<Visit, Read>();
 export function read(visit: Visit): Read {
   let r = facts.get(visit);
   if (!r) {
     const raw = readPage(visit.documentHtml), rendered = readPage(visit.renderedHtml);
-    r = { visit, raw, rendered, data: [] };
+    r = { visit, raw, rendered, data: [], clues: '' };
     facts.set(visit, r);
   }
   return r;
@@ -46,13 +46,16 @@ export function referenceFor(reads: Read[], common: Set<string>): Reference {
   // long paragraphs on screen that no other page repeats count as clues too.
   const shown = (r: Read) => clean((r.visit.capture?.blocks ?? []).filter(b => tokens(b.text).length >= 15).sort((a, b) => a.y - b.y).map(b => b.text)).slice(0, 2);
   const anchors = new Set(reads.flatMap(r => [...shown(r), ...clean(r.raw.article).slice(0, 4), ...clean(r.rendered.article).slice(0, 4), r.raw.description]).flatMap(runs));
+  const clues = [...anchors].join('|');
   const declared = Math.max(0, ...reads.map(r => r.raw.declaredWords ?? r.rendered.declaredWords ?? 0)) || null;
-  type Candidate = { paras: string[]; from: string; words: number };
-  const all: Candidate[] = [];
+  type Copy = { paras: string[]; from: string; words: number };
+  const all: Copy[] = [];
   const add = (from: string, ps: string[]) => { const paras = clean(ps), words = wordCount(paras); if (words) all.push({ paras, from, words }); };
   for (const r of reads) {
     const c = r.visit.condition;
-    if (!r.data.length) {
+    // Later visits bring more clues, and the answer must not depend on when it was first asked.
+    if (r.clues !== clues) {
+      r.clues = clues;
       const found = [...r.visit.data.map(d => { try { return JSON.parse(d.text); } catch { return null; } }), ...r.raw.embedded].map(j => articleInData(j, anchors));
       r.data = found.sort((a, b) => wordCount(b) - wordCount(a))[0] ?? [];
     }
@@ -67,7 +70,7 @@ export function referenceFor(reads: Read[], common: Set<string>): Reference {
   // that hold only the article over a rendered page, which may hold more.
   const matching = declared ? all.filter(c => c.words > declared * 0.75 && c.words < declared * 1.3) : [];
   const pool = matching.length ? matching : all.filter(c => c.words >= longest * 0.7);
-  const rank = (c: Candidate) => ['document', 'metadata', 'data', 'page'].findIndex(k => c.from.startsWith(k));
+  const rank = (c: Copy) => ['document', 'metadata', 'data', 'page'].findIndex(k => c.from.startsWith(k));
   const pick = pool.sort((a, b) => rank(a) - rank(b) || b.words - a.words)[0];
   return { paras: pick.paras, words: pick.words, from: pick.from, declared };
 }

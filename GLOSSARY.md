@@ -64,6 +64,14 @@ _Avoid_: cosmetic paywall, hiding method
 A change under the browser's control that gets the text a Paywall holds back, such as clearing storage, sending a Google Referer or reading the HTML the server sent. Each Release corresponds to a Technique.
 _Avoid_: bypass, unlock, method
 
+**Prompt**:
+Text on the page that asks the reader to pay, subscribe, register or log in. One alone doesn't show a Paywall, because open articles have them too.
+_Avoid_: call to action, banner
+
+**Teaser**:
+The start of an article, sent in place of the whole text.
+_Avoid_: preview, excerpt
+
 **Consent wall**:
 A privacy-consent dialog that covers the page. It isn't a Paywall, but it can hide one.
 _Avoid_: cookie wall, GDPR wall

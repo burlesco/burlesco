@@ -11,7 +11,7 @@ export type Timing = { settleMs: number; scrollSteps: number; scrollPauseMs: num
 /** Most Paywalls are drawn a few seconds after load; under 7 s reads the page as open. */
 export const DEFAULT_TIMING: Timing = { settleMs: 8000, scrollSteps: 10, scrollPauseMs: 350 };
 
-export type Request = { url: string; genre: Genre; condition: Condition; position?: number; screenshot?: string };
+export type VisitRequest = { url: string; genre: Genre; condition: Condition; position?: number; screenshot?: string };
 
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
 export const domainOf = (host: string) => /^[\d.]+$|^localhost$/.test(host) ? host
@@ -34,7 +34,7 @@ export class Reader {
   private readonly prober: Prober;
   constructor(context: BrowserContext, prober: Prober) { this.context = context; this.prober = prober; }
 
-  async visit(ask: Request): Promise<Visit> {
+  async visit(ask: VisitRequest): Promise<Visit> {
     const order = ++this.prober.order;
     const started = Date.now();
     const visit: Visit = {
@@ -56,7 +56,7 @@ export class Reader {
     return visit;
   }
 
-  private async record(page: Page, ask: Request, visit: Visit, started: number) {
+  private async record(page: Page, ask: VisitRequest, visit: Visit, started: number) {
     const { settleMs, scrollSteps, scrollPauseMs } = this.prober.timing;
     const own = domainOf(new URL(ask.url).hostname);
     const hosts = new Set<string>(), paywall = new Set<string>();
@@ -250,7 +250,7 @@ export class Prober {
   async reader() { return new Reader(await this.browser.createBrowserContext(), this); }
 
   /** A visit by someone who has never been to the Publication. */
-  async once(ask: Request): Promise<Visit> {
+  async once(ask: VisitRequest): Promise<Visit> {
     const reader = await this.reader();
     try { return await reader.visit(ask); } finally { await reader.close(); }
   }

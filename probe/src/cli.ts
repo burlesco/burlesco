@@ -49,6 +49,7 @@ if (!positionals.length) {
   console.error(`Usage: npm run probe -- <homepage URL or name>...\nNames: ${Object.keys(known).join(', ')}`);
   process.exitCode = 1;
 } else if (values.analyse) {
+  if (positionals.length !== 1) throw new Error('--analyse takes one run');
   write(positionals[0], judgeAgain(positionals[0]));
 } else if (values.compare) {
   if (positionals.length !== 2) throw new Error('--compare takes two runs');

@@ -2,11 +2,15 @@
 // to the browser as source text.
 import type { Capture, Sample } from './types.ts';
 
-export const PAY = String.raw`assin(?:e|ar)\b(?! (?:[ao]s?|uma?|este|esse|esta|essa) (?:escritura|contrato|acordo|documento|termo|decreto|lei|carta|manifesto|cheque))|assinantes?\b|assinatura\b(?! (?:digital|eletr[ôo]nica))|exclusiv[oa]s? para|subscri(?:be|ber|ption)|suscr[ií]b|suscriptor|suscripci|prenumer|subskryp|dost[eę]p do|j[áa] (?:é|sou) assinante|limite de (?:mat[ée]rias|leitura|artigos|not[íi]cias|acessos)|free articles?|continue reading|keep reading|members? only`;
-export const REGISTER = String.raw`cadastr|crie (?:a )?(?:sua )?conta|fa[çc]a (?:o )?(?:seu )?login|entre (?:com|na) sua conta|registe-se|registre-se|create (?:a |your )?(?:free )?account|register (?:to|for|now|free)|sign (?:in|up) to|log in to|reg[íi]strate|inicia sesi[óo]n|zaloguj|zarejestruj`;
+/** Words that ask for money, or for the subscription it buys. */
+export const PAY = String.raw`assin(?:e|ar)\b(?! (?:[ao]s?|uma?|este|esse|esta|essa) (?:escritura|contrato|acordo|documento|termo|decreto|lei|carta|manifesto|cheque))|assinantes?\b|assinatura\b(?! (?:digital|eletr[ôo]nica))|subscri(?:be|ber|ption)|suscr[ií]b|suscriptor|suscripci|prenumer|subskryp|abonnez|abonn[ée]s?\b|s'abonner|abonnement|abonnier|abonnent|abbonat|abbonar|abbonament|members? only|for members\b|become a member|hazte soci|para soci[oa]s`;
+/** Words that say the text is held back, without saying what for. */
+export const HELD = String.raw`exclusiv[oa]s? para|dost[eę]p do|limite de (?:mat[ée]rias|leitura|artigos|not[íi]cias|acessos)|free articles?|(?:mat[ée]rias|artigos|not[íi]cias|art[íi]culos|articles) gratuit[oa]?s|continue reading|keep reading|lire la suite|weiterlesen|continuare a leggere|r[ée]serv[ée]e? aux`;
+export const REGISTER = String.raw`cadastr|crie (?:a )?(?:sua )?conta|registe-se|registre-se|create (?:a |your )?(?:free )?account|register (?:to|for|now|free)|sign up to|reg[íi]strate|zarejestruj|cr[ée]ez (?:un|votre) compte|inscrivez-vous|registrieren|registrati\b`;
+export const LOGIN = String.raw`fa[çc]a (?:o )?(?:seu )?login|entre (?:com|na) sua conta|sign in to|log in to|inicia sesi[óo]n|zaloguj|anmelden|einloggen|connectez-vous|accedi\b`;
 
-/** Words that ask the reader to pay, or to register. */
-export const PROMPT = `${PAY}|${REGISTER}`;
+/** Words that make a prompt, whatever it asks for. */
+export const PROMPT = [PAY, HELD, REGISTER, LOGIN].join('|');
 
 /** Everything a reader could see, block by block, with what hides each one. */
 export function capture(arg: { prompt: string; locked: boolean }): Capture {
@@ -189,7 +193,7 @@ export function sample(): Omit<Sample, 't' | 'phase'> {
 export function acceptConsent(): string | null {
   const known = document.querySelector<HTMLElement>('#onetrust-accept-btn-handler, #didomi-notice-agree-button, .fc-cta-consent, #CybotCookiebotDialogBodyLevelButtonLevelOptinAllowAll, .cmpboxbtnyes, .qc-cmp2-summary-buttons button[mode=primary]');
   if (known && known.offsetHeight > 0) { known.click(); return (known.innerText || 'accept').trim().slice(0, 40); }
-  const label = /^(aceitar|aceito|aceptar|concordo|concordar|accept|agree|i agree|ok\b|entendi|prosseguir|continuar e fechar|akceptuj|zgadzam|przejd)/i;
+  const label = /^(aceitar|aceito|aceptar|concordo|concordar|accept|agree|i agree|ok\b|entendi|prosseguir|continuar e fechar|akceptuj|zgadzam|przejd|consent\b|consentir|allow all|permitir|j'accepte|tout accepter|accepter|(?:alle )?akzeptieren|accetta)/i;
   const about = /(cookie|privacidad|privacy|consent|lgpd|rgpd|gdpr|dados pessoais|datos personales|parceiros|prywatno)/i;
   for (const b of document.querySelectorAll<HTMLElement>('button, a[role=button], [role=button], input[type=button], a[href="#"]')) {
     const t = (b.innerText || (b as HTMLInputElement).value || '').trim();

@@ -1,7 +1,7 @@
 // What one visit showed: could the reader see the article, and if not, why?
 import { drawnOver, isReader, type Problem, type VisitFinding } from './findings.ts';
 import { movedHost } from './hosts.ts';
-import { PROMPT } from './page.ts';
+import { HELD, PROMPT, REGISTER } from './page.ts';
 import { declaredFree, isLong, isShort, isWhole, type Read, type Reference } from './reference.ts';
 import { runs, runSet, share, tokens } from './text.ts';
 import { HIDDEN_STATES, type BlockState, type Moment, type Prompt, type Visit } from './types.ts';
@@ -43,6 +43,9 @@ export function unusable(v: Visit): Failure | null {
 const ASKING = new RegExp(PROMPT, 'i');
 /** A sponsored link isn't a prompt, even one that sells electronic signatures ("assinatura digital"). */
 const isAd = (p: Prompt) => (!p.overlay && /\bpatrocinad[oa]\b|\bsponsored\b/i.test(p.text)) || (p.text.length < 600 && !ASKING.test(p.text));
+/** A consent dialog that sells a subscription to those who refuse is still a Consent wall. */
+const wantsConsent = (p: Prompt) => p.overlay && /\bcookies?\b|rastread|traceurs|trackers/i.test(p.text)
+  && /aceit|acept|accept|agree|concord|consent|akzept|einwillig|zgadza|akcept/i.test(p.text) && !new RegExp(`${HELD}|${REGISTER}`, 'i').test(p.text);
 const signature = (p: Prompt) => tokens(p.text).slice(0, 12).join(' ');
 
 function momentOf(v: Visit, arrived: boolean): { moment: Moment; delayMs: number | null } {
@@ -94,7 +97,7 @@ export function judgeVisit(r: Read, ref: Reference, promos: Set<string>): VisitF
   // The prompt that stands where the text stops. One that also appears beside
   // whole articles doesn't explain missing text. But after text that may be a
   // teaser it leaves the doubt any other prompt would.
-  const prompt = c.prompts.filter(p => !isAd(p) && !(cutOff && promos.has(signature(p))) && (p.overlay || (p.y >= from - 200 && p.y <= ends + 1500)))
+  const prompt = c.prompts.filter(p => !isAd(p) && !wantsConsent(p) && !(cutOff && promos.has(signature(p))) && (p.overlay || (p.y >= from - 200 && p.y <= ends + 1500)))
     .sort((a, b) => Number(b.overlay) - Number(a.overlay) || b.area - a.area)[0] ?? null;
   const out: VisitFinding = { ...base, readable, inDocument, inData, inHtml, states, prompt };
 
@@ -103,7 +106,8 @@ export function judgeVisit(r: Read, ref: Reference, promos: Set<string>): VisitF
   if (cutOff) {
     const consent = c.overlays.find(o => CONSENT.test(o.text));
     if (!prompt && consent && drawnOver(out) > DRAWN_OVER) return { ...out, problem: 'consent-wall', reason: 'Consent wall' };
-    const tampered = drawnOver(out) + (states.clipped ?? 0) + (states.blurred ?? 0) + (states.faded ?? 0) > DRAWN_OVER;
+    // An ad that won't close covers the text too, so that alone shows no Paywall.
+    const tampered = (states.clipped ?? 0) + (states.blurred ?? 0) + (states.faded ?? 0) > DRAWN_OVER;
     if (!prompt && !tampered && !paid && !v.scrollLocked) return { ...out, problem: 'unexplained', reason: 'text missing, but nothing asks for payment' };
     return { ...out, ...momentOf(v, inDocument >= DELIVERED || inData >= DELIVERED || (states.absent ?? 0) < 0.3), outcome: 'blocked', cause: 'withheld', reason: prompt ? 'text withheld and a prompt shown' : 'text withheld' };
   }

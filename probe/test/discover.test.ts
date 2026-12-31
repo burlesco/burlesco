@@ -44,3 +44,10 @@ test('a Publication whose homepage redirects is followed to its new address', as
   assert.deepEqual(articles.map(a => a.url), ['https://novojornal.net/politica/camara-aprova-novo-texto']);
   assert.equal(movedTo, 'novojornal.net');
 });
+
+test('one article linked in several ways is visited once', async () => {
+  const at = '/politica/um-dois-tres-quatro';
+  const pages: Record<string, string> = { 'https://j.com/': `<link rel="alternate" type="application/rss+xml" href="/feed"><a href="${at}">x</a><a href="${at}?utm_source=home">x</a><a href="${at}/">x</a>`, 'https://j.com/feed': `<item><link>https://j.com${at}?utm_source=rss</link></item>` };
+  const { articles } = await discover('https://j.com/', 12, async url => pages[url] ? { text: pages[url], url } : null);
+  assert.deepEqual(articles.map(a => a.url), [`https://j.com${at}`]);
+});

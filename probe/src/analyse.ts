@@ -27,7 +27,9 @@ function checkCounts(mine: ArticleFinding[]) {
   const lastFree = lastFreeVisit(mine);
   for (const a of mine) {
     if (!a.serverCounts || a.visits.every(v => !isFirstVisit(v) || v.outcome !== 'blocked' || v.order > lastFree)) continue;
-    Object.assign(a, { serverCounts: false, blockedWhen: 'varies', releases: a.releases.filter(r => r.name !== 'clear-storage') });
+    a.serverCounts = false;
+    a.blockedWhen = 'varies';
+    a.releases = a.releases.filter(r => r.name !== 'clear-storage');
     a.why.unshift('blocked in some first visits only');
   }
 }
@@ -35,7 +37,7 @@ function checkCounts(mine: ArticleFinding[]) {
 /** `movedTo` is where the homepage redirected, which the visits themselves don't show. */
 export function analyse(publication: string, visits: Visit[], movedTo: string | null = null): PublicationFinding {
   const articles = analyseArticles(visits);
-  const doubt = (a: ArticleFinding, why: string) => Object.assign(a, { verdict: 'inconclusive', why: [why] });
+  const doubt = (a: ArticleFinding, why: string) => { a.verdict = 'inconclusive'; a.why = [why]; };
   // With the server's count used up, "no Release worked" says nothing about the article.
   // One count can cover both Genres.
   if (articles.some(a => a.serverCounts)) for (const mine of Object.values(Object.groupBy(articles, a => a.genre))) {

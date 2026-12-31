@@ -33,6 +33,7 @@ export function judgeGenre(genre: Genre, all: ArticleFinding[]): GenreFinding {
   // Pages that failed after the last good one may be an Allowance the Publication enforces some other way.
   const lost = mine.flatMap(a => a.visits).filter(v => v.condition === 'sequence' && v.outcome === 'unusable' && v.problem !== 'not-article' && v.position > Math.max(0, ...seq.map(s => s.v.position))).length;
   const allowance: GenreFinding['allowance'] = { free: null, atLeast: readTo, atMost: null, countedBy: null };
+  const keptByServer = () => { allowance.free = null; allowance.atMost = null; allowance.countedBy = 'server'; };
   if (hit) {
     const control = hit.a.visits.filter(v => v.condition === 'fresh' && v.order > hit.v.order && v.outcome !== 'unusable');
     // Some Paywalls appear once and then let the reader go on.
@@ -46,12 +47,12 @@ export function judgeGenre(genre: Genre, all: ArticleFinding[]): GenreFinding {
   }
   if (spent.length) {
     triggers.push({ kind: 'allowance', detail: 'the prompt says it was already used up' });
-    Object.assign(allowance, { free: null, atMost: null, countedBy: 'server' });
+    keptByServer();
     notes.push('the Allowance seems used up for this IP, so its size is unknown: run again from another network or on another day');
   }
   if (counted) {
     notes.push('an article readable earlier became blocked in new sessions too: the count is kept by the server, probably per IP');
-    Object.assign(allowance, { free: null, atMost: null, countedBy: 'server' });
+    keptByServer();
     if (!hit && !spent.length) triggers.push({ kind: 'allowance', detail: 'counted across sessions' });
   }
   const varies = mine.filter(a => a.blockedWhen === 'varies').length;

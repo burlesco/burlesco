@@ -37,7 +37,7 @@ To be surer of an answer, run the probe twice and compare. Whatever the two runs
 ## How it decides
 
 1. **Find articles** in the news sitemap, the feeds and the homepage, recent ones first, taking turns between sections.
-2. **Visit** each one as a first-time reader, in a new session. Then one reader opens articles in a row, to find an Allowance.
+2. **Visit** each one as a first-time reader, in a new session. If none can be read, try as many again. Then one reader opens articles in a row, to find an Allowance.
 3. **Repeat**: every article is seen at least twice, and every block is repeated in a new session. That separates a paid article from a used-up Allowance, and catches Paywalls that come and go.
 4. **Open other articles** when nothing new opened after the first block. One that opens shows that the blocked ones are paid, and not that a count kept by the server ran out.
 5. **Try the Releases** where the text never arrived, or may be only a teaser. The verdict is *hard* only when at least three of them gave a usable page and none had the text.
@@ -52,6 +52,7 @@ When something else gets in the way (a Consent wall, a Bot wall, a page that isn
 
 - An Allowance counted per IP address may already be used up when the run starts. If the prompt says so, the report does too; its size then needs another network or another day.
 - An Allowance larger than `--sequence` isn't reached, and looks like no Paywall. Nor is one the server counts, when the whole run opens fewer articles than it allows. If the pages load a Paywall vendor or declare articles as paid, the report says so and lowers its confidence.
+- *Every article* means every article visited, normally twice `--articles`. A Publication that leaves only a few open may look the same.
 - *Hard* means that no Release tried here worked. An endpoint that serves the full text to a request the page never makes would go unnoticed.
 - A teaser of 500 words or more, on a Publication that doesn't declare its articles' length, is taken for the whole article.
 - A teaser with no prompt after it, not declared as paid and with no declared length, looks like a short open article.

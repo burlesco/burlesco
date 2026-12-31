@@ -1,4 +1,4 @@
-// A news site with every kind of Paywall, served locally. Each path's Paywall
+// A made-up Publication with every kind of Paywall, served locally. Each path's Paywall
 // is known, so the probe's verdicts can be checked against the truth.
 import { createServer, type IncomingMessage } from 'node:http';
 import type { AddressInfo } from 'node:net';

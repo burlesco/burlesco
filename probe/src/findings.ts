@@ -43,11 +43,13 @@ export type ArticleFinding = {
   visits: VisitFinding[];
 };
 
+/** Is there a Paywall? */
+export type Answer = 'yes' | 'no' | 'unknown';
 export type Confidence = 'high' | 'medium' | 'low';
 
 export type GenreFinding = {
   genre: Genre; articles: number; mix: Record<Verdict, number>;
-  paywall: 'yes' | 'no' | 'unknown'; kind: 'soft' | 'hard' | 'mixed' | null;
+  paywall: Answer; kind: 'soft' | 'hard' | 'mixed' | null;
   triggers: { kind: 'every-article' | 'selected-articles' | 'allowance' | 'inconclusive'; detail: string }[];
   /** `free` is null when the size isn't known exactly; then it lies between `atLeast` and `atMost`, if that is known. */
   allowance: { free: number | null; atLeast: number; atMost: number | null; countedBy: 'browser' | 'server' | null };
@@ -55,7 +57,7 @@ export type GenreFinding = {
   asks: Asks[]; promptText: string | null; confidence: Confidence; notes: string[];
 };
 
-export type PublicationFinding = { publication: string; paywall: 'yes' | 'no' | 'unknown'; movedTo: string[]; vendors: string[]; genres: GenreFinding[]; articles: ArticleFinding[] };
+export type PublicationFinding = { publication: string; paywall: Answer; movedTo: string[]; vendors: string[]; genres: GenreFinding[]; articles: ArticleFinding[] };
 
 export const isReader = (v: { condition: Condition }) => v.condition === 'fresh' || v.condition === 'sequence';
 /** Kept from the article itself. By one visit alone it may be a dead address as well as a Paywall. */
@@ -91,9 +93,14 @@ const isAfter = (a: ArticleFinding, order: number) => a.visits.every(v => v.outc
 export const ranOut = (a: ArticleFinding, all: ArticleFinding[]) => isSpent(a) && isAfter(a, lastNewRead(all.filter(b => b.genre === a.genre)));
 
 /** A prompt that says the Allowance is used up, e.g. "Você atingiu seu limite de matérias livres". */
-const SPENT = /(atingiu|alcançou|chegou ao|esgotou|excedeu)\b.{0,30}\blimite|limite de .{0,30}\b(atingido|esgotado)|(reached|used up|exceeded) (your|the) .{0,30}(limit|free articles)|(alcanzado|agotado|superado) .{0,20}límite/i;
+const SPENT = new RegExp([
+  String.raw`(?:atingiu|alcançou|chegou ao|esgotou|excedeu)\b.{0,30}\blimite|limite de .{0,30}\b(?:atingido|esgotado)`,
+  String.raw`(?:reached|used up|exceeded) (?:your|the) .{0,30}(?:limit|free articles)|last (?:free|complimentary) article|\b(?:no|0)(?: more)?(?: free)? (?:articles|stories) (?:left|remaining)|(?:read|used) all (?:of )?(?:your|the) .{0,20}(?:articles|stories)`,
+  String.raw`(?:alcanzado|agotado|superado) .{0,20}límite|le[íi]do tod[oa]s`,
+  String.raw`j[áa] leu tod[oa]s|\b(?<n>[1-9]\d*) (?:de|of|out of) \k<n>\b.{0,20}(?:mat[ée]rias|artigos|not[íi]cias|art[íi]culos|articles|stories|free)`,
+].join('|'), 'i');
 /** Blocked for good by an Allowance used up before this visit: that says nothing about the article itself. */
-export const isSpent = (a: ArticleFinding) => a.blockedWhen === 'always' && SPENT.test(a.promptText ?? '');
+export const isSpent = (a: ArticleFinding) => a.blockedWhen === 'always' && SPENT.test(a.visits.find(v => v.outcome === 'blocked')?.prompt?.text ?? '');
 
 /** The size of an Allowance that was reached, in words, and who counts. */
 export const sizeOf = ({ free, atLeast, atMost, countedBy }: GenreFinding['allowance']) =>

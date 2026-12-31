@@ -39,10 +39,12 @@ export async function investigate(prober: Prober, candidates: Candidate[], plan:
       if ((await fresh(c))?.outcome !== 'unusable') usable++;
     }
     // 2. One reader opening articles in a row: those readable alone, then new ones.
-    const now = analyseArticles(visits);
-    const readable = pool.filter(c => now.find(a => a.url === c.url)?.blockedWhen === 'never');
-    const unseen = pool.filter(c => !visits.some(v => v.url === c.url));
-    const line = [...readable, ...unseen].slice(0, plan.sequence);
+    const openArticles = () => { const now = analyseArticles(visits); return pool.filter(c => now.find(a => a.url === c.url)?.blockedWhen === 'never'); };
+    const unseen = () => pool.filter(c => !visits.some(v => v.url === c.url));
+    // With nothing readable yet, look further before believing that every article is blocked.
+    for (let extra = 0; usable && extra < plan.articles && !openArticles().length && unseen().length; extra++) await fresh(unseen()[0]);
+    const readable = openArticles();
+    const line = [...readable, ...unseen()].slice(0, plan.sequence);
     if (readable.length) {
       const reader = await prober.reader();
       let position = 0, blocks = 0;

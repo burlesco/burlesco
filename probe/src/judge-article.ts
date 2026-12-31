@@ -1,7 +1,7 @@
 // What the visits to one article say together: its verdict, and how the Paywall works on it.
 import { drawnOver, isFirstVisit, isReader, isTurnedAway, type ArticleFinding, type VisitFinding } from './findings.ts';
 import { DELIVERED, DRAWN_OVER, judgeVisit, movedTo, TOO_SHORT, unusable } from './judge-visit.ts';
-import { PAY, REGISTER } from './page.ts';
+import { LOGIN, PAY, REGISTER } from './page.ts';
 import { declaredFree, isLong, isShort, isWhole, referenceFor, type Read, type Reference } from './reference.ts';
 import { HIDDEN_STATES, RELEASES, type Asks, type Genre } from './types.ts';
 import { vendorsOf } from './vendors.ts';
@@ -12,8 +12,10 @@ const UNCLEAR = 'nothing says whether the text is a teaser or the whole article'
 
 /** What the prompts want: money, an account, or either. */
 const asksOf = (texts: string[]): Asks | null => {
-  const reg = texts.some(t => new RegExp(REGISTER, 'i').test(t) && /gr[áa]t|free|gratuit|cadastr|registe-se|registre-se|reg[íi]strate/i.test(t));
-  const pay = texts.some(t => new RegExp(`${PAY}|R\\$|€|US\\$|/m[êe]s`, 'i').test(t));
+  const has = (words: string) => texts.some(t => new RegExp(words, 'i').test(t));
+  const pay = has(String.raw`${PAY}|R\$|€|US\$|/m[êe]s`);
+  // Beside an offer to pay, a login is for those who already did.
+  const reg = pay ? texts.some(t => new RegExp(REGISTER, 'i').test(t) && /gr[áa]t|free|gratuit|cadastr|registe-se|registre-se|reg[íi]strate/i.test(t)) : has(`${REGISTER}|${LOGIN}`);
   return pay && reg ? 'either' : pay ? 'subscription' : reg ? 'registration' : null;
 };
 
@@ -46,7 +48,7 @@ export function judgeArticle(reads: Read[], common: Set<string>, promos: Set<str
   const asReader = visits.filter(isReader);
   // Turned away from an article that other readers got: that is a Paywall at work.
   if (asReader.some(v => v.outcome === 'readable')) for (const v of asReader)
-    if (isTurnedAway(v)) Object.assign(v, { outcome: 'blocked', cause: 'withheld', moment: 'server', states: { absent: 1 } });
+    if (isTurnedAway(v)) { v.outcome = 'blocked'; v.cause = 'withheld'; v.moment = 'server'; v.states = { absent: 1 }; }
   const used = asReader.filter(v => v.outcome !== 'unusable');
   const blocked = used.filter(v => v.outcome === 'blocked');
   const fresh = used.filter(isFirstVisit);

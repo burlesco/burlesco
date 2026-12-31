@@ -54,8 +54,10 @@ export async function discover(home: string, want: number, get: Fetch = httpGet,
     try {
       const u = new URL(url!, home);
       u.hash = '';
+      for (const k of [...u.searchParams.keys()]) if (/^(utm_|fbclid|gclid)/.test(k)) u.searchParams.delete(k);
+      const same = plainHost(u.href) + u.pathname.replace(/\/$/, '') + u.search;
       if (!within(u.hostname, own) && !within(own, plainHost(u.href))) return;
-      if (looksLikeArticle(u.href) && !found.has(u.href)) found.set(u.href, { url: u.href, published, genre: genreOf(u.href) });
+      if (looksLikeArticle(u.href) && !found.has(same)) found.set(same, { url: u.href, published, genre: genreOf(u.href) });
     } catch { /* not a URL */ }
   };
   const have = (g: Genre) => [...found.values()].filter(f => f.genre === g).length;

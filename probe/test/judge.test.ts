@@ -12,17 +12,17 @@ type Made = {
   sent: string[];
   /** Paragraphs in front of the reader; everything sent, unless told otherwise. */
   shown?: string[]; hiddenAs?: BlockState;
-  prompt?: boolean; ld?: Record<string, unknown>; condition?: Condition; position?: number; finalUrl?: string; status?: number;
+  prompt?: boolean; say?: string; overlaid?: boolean; ld?: Record<string, unknown>; condition?: Condition; position?: number; finalUrl?: string; status?: number;
 };
 const OFFER: Omit<Prompt, 'y'> = { text: 'Assine agora por R$ 1,90 e leia todo o conteúdo exclusivo para assinantes', selector: 'section', overlay: false, area: 300_000 };
 let order = 0;
-function visit(n: number, { sent, shown = sent, hiddenAs, prompt = false, ld, condition = 'fresh', position = 1, finalUrl, status = 200 }: Made): Visit {
+function visit(n: number, { sent, shown = sent, hiddenAs, prompt = false, say = OFFER.text, overlaid = false, ld, condition = 'fresh', position = 1, finalUrl, status = 200 }: Made): Visit {
   const url = `https://jornal.com.br/politica/${n}`;
   const html = `<html><head><title>Título ${n}</title><meta property="og:type" content="article"><script type="application/ld+json">${JSON.stringify({ '@type': 'NewsArticle', headline: `Título ${n}`, ...ld })}</script></head><body><article>${sent.map(p => `<p>${p}</p>`).join('')}</article></body></html>`;
   const blocks = sent.flatMap((text, i) => shown.includes(text) ? [{ text, state: 'visible' as const, y: 200 + i * 100 }] : hiddenAs ? [{ text, state: hiddenAs, y: 200 + i * 100 }] : []);
   return {
     id: `${String(++order).padStart(3, '0')}-${condition}`, url, genre: 'news', condition, position, order, at: '', ms: 1, error: null, status, finalUrl: finalUrl ?? url,
-    capture: { url, title: `Título ${n}`, links: 40, bodyChars: 9000, viewport: 900, blocks, prompts: prompt ? [{ ...OFFER, y: 300 + shown.length * 100 }] : [], overlays: [] },
+    capture: { url, title: `Título ${n}`, links: 40, bodyChars: 9000, viewport: 900, blocks, prompts: prompt ? [{ ...OFFER, text: say, overlay: overlaid, y: 300 + shown.length * 100 }] : [], overlays: overlaid ? [{ text: say, selector: 'div', share: 1 }] : [] },
     scrollLocked: false, samples: [{ t: 0, phase: 'load', words: 100, overlay: false, lock: false }], actions: [], hosts: [], paywallRequests: [], blocked: [], storageKeys: [], documentHtml: html, renderedHtml: html, data: [], screenshot: null,
   };
 }
@@ -180,12 +180,12 @@ test('"no Paywall" needs most of the articles to be settled', () => {
 
 // The plan of src/experiment.ts, run against a Publication that lives in memory.
 type Session = Set<number>;
-async function plan(site: (n: number, genre: Genre, ip: Session, session: Session) => Made) {
+async function plan(publication: (n: number, genre: Genre, ip: Session, session: Session) => Made) {
   const ip: Session = new Set();
   let n = 0;
   const open = async (ask: Ask, session: Session) => {
     const id = Number(ask.url.split('/').pop());
-    return { ...visit(id, { ...site(id, ask.genre, ip, session), condition: ask.condition, position: ask.position }), url: ask.url, genre: ask.genre };
+    return { ...visit(id, { ...publication(id, ask.genre, ip, session), condition: ask.condition, position: ask.position }), url: ask.url, genre: ask.genre };
   };
   const prober = { get order() { return n++; }, once: (ask: Ask) => open(ask, new Set()), reader: async () => { const session: Session = new Set(); return { visit: (ask: Ask) => open(ask, session), close: async () => {} }; } };
   const pool = (genre: Genre, from: number) => Array.from({ length: 14 }, (_, i) => ({ url: `https://jornal.com.br/${genre}/${from + i}`, genre }));
@@ -214,4 +214,51 @@ test('articles that open after a block show that the blocked ones are paid', asy
 test('an Allowance counted by the browser is measured, whatever it counts', async () => {
   const f = await plan((n, _g, _ip, session) => counts(3, session, n) ? { sent: text(n, 14) } : covered(n));
   assert.deepEqual(f.genres.map(g => [g.allowance.free, g.allowance.countedBy, g.confidence]), [[3, 'browser', 'high'], [3, 'browser', 'high']], JSON.stringify(f.genres));
+});
+
+test('"every article" is only said after looking further than the first few', async () => {
+  const f = await plan(n => n % 100 > 4 ? { sent: text(n, 14) } : covered(n));
+  assert.deepEqual(f.genres.map(g => g.triggers.map(t => t.kind).join()), ['selected-articles', 'selected-articles'], JSON.stringify(f.genres));
+});
+
+test('a prompt that says the Allowance is used up is understood, however it says so', () => {
+  for (const say of ["You've read your last free article. Subscribe to continue.", 'You have no free articles left this month. Subscribe now', 'Você já leu todas as suas matérias gratuitas deste mês. Assine', 'Você já leu 5 de 5 matérias gratuitas. Assine para continuar lendo', 'Has leído todos tus artículos gratuitos. Suscríbete']) {
+    const [g] = judge(n => ({ ...covered(n), say })).genres;
+    assert.deepEqual([g.triggers.map(t => t.kind), g.confidence], [['allowance'], 'medium'], say);
+  }
+  for (const say of ['You have 2 free articles left. Subscribe now', 'Você já leu 1 de 5 matérias gratuitas. Assine']) assert.equal(judge(n => ({ ...covered(n), say })).genres[0].triggers[0].kind, 'every-article', say);
+});
+
+test('what a prompt asks for', () => {
+  for (const [say, asks] of [
+    ['Create a free account to continue reading', 'registration'], ['Cadastre-se grátis para continuar lendo', 'registration'], ['Sign in to continue reading this story', 'registration'],
+    ['Assine agora e ganhe 1 mês grátis. Já é assinante? Faça login', 'subscription'], ['Subscribe now, first month free. Already a subscriber? Sign in to your account', 'subscription'], ['Abonnez-vous pour lire la suite', 'subscription'],
+    ['Assine ou cadastre-se grátis para ler esta matéria', 'either'],
+  ]) assert.deepEqual(judge(n => ({ ...covered(n), say })).genres[0].asks, [asks], say);
+});
+
+test('a consent dialog that offers a subscription instead is not a Paywall', () => {
+  const say = 'Con tu consentimiento, nosotros y nuestros socios usamos cookies para tratar datos personales. Consentir y continuar. Rechazar y suscribirse';
+  const f = judge(n => ({ sent: text(n, 14), shown: [], hiddenAs: 'covered', prompt: true, overlaid: true, say }));
+  assert.equal(f.paywall, 'unknown', JSON.stringify(f.genres));
+  assert.ok(f.articles.every(a => a.visits.every(v => v.problem === 'consent-wall')));
+});
+
+test('something drawn over the text that asks for nothing is not a Paywall', () => {
+  assert.equal(judge(n => ({ sent: text(n, 14), shown: [], hiddenAs: 'covered' })).paywall, 'unknown');
+});
+
+test('judging after every visit gives the same answer as judging once', () => {
+  // The first visit shows only a sidebar, so its page data leads to the sidebar's text.
+  const state = `<script>window.__STATE__ = ${JSON.stringify({ aside: { components: text(9, 3).map(html => ({ type: 'text', html })) }, article: { components: text(1, 14).map(html => ({ type: 'text', html })) } })}</script>`;
+  const make = () => {
+    const one = visit(1, { sent: text(9, 1), prompt: true }), two = visit(1, { sent: text(1, 1), prompt: true });
+    one.documentHtml = one.renderedHtml = one.documentHtml.replace('</body>', `${state}</body>`);
+    return [one, two];
+  };
+  const bit = make();
+  analyse('jornal', bit.slice(0, 1));
+  const strip = (f: ReturnType<typeof analyse>) => f.articles.map(a => [a.verdict, a.referenceWords, a.concealment]);
+  assert.deepEqual(strip(analyse('jornal', bit)), strip(analyse('jornal', make())));
+  assert.ok(analyse('jornal', bit).articles[0].referenceWords > 300);
 });
