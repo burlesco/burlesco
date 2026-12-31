@@ -1,0 +1,22 @@
+// Paywall software, recognised by the requests it makes or the markup it adds.
+export const VENDORS: { name: string; request: RegExp; html?: RegExp }[] = [
+  { name: 'Piano (tinypass)', request: /tinypass\.com|piano\.io/i },
+  { name: 'Netdeal', request: /netdeal/i, html: /_netdealPaywall/i },
+  { name: 'Fivewall', request: /fivewall/i },
+  { name: 'Arc Subscriptions', request: /\/arc\/subs\//i },
+  { name: 'Poool', request: /poool\.fr|poool\.(?:tech|net)/i },
+  { name: 'Zephr', request: /zephr/i },
+  { name: 'Leaky Paywall', request: /leaky-paywall/i, html: /leaky_paywall/i },
+  { name: 'Pelcro', request: /pelcro/i },
+  { name: 'Evolok', request: /evolok|ev-em/i },
+  { name: 'MediaPass', request: /mediapass/i },
+  { name: 'Google Subscribe / Reader Revenue', request: /news\.google\.com\/swg/i },
+  { name: 'Memberful', request: /memberful/i },
+];
+
+/** Requests worth blocking or reporting: a known vendor, or a name that gives itself away. */
+export const PAYWALL_REQUEST = new RegExp(
+  [...VENDORS.map(v => v.request.source), String.raw`pay-?wall|sign-?wall|reg-?wall|subscri(?:ber|ption)s?[-_/.]|/meter(?:ing)?[-_/.]`].join('|'), 'i');
+
+export const vendorsOf = (requests: string[], html: string): string[] =>
+  VENDORS.filter(v => requests.some(r => v.request.test(r)) || v.html?.test(html)).map(v => v.name);

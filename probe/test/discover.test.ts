@@ -1,0 +1,30 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { discover, genreOf, looksLikeArticle } from '../src/discover.ts';
+
+const web = (pages: Record<string, string>) => async (url: string) => url in pages ? { text: pages[url], url } : null;
+const entry = (loc: string, date: string) => `<url><loc>${loc}</loc><news:news><news:publication_date>${date}</news:publication_date></news:news></url>`;
+
+test('reads the news sitemap named in robots.txt, newest first', async () => {
+  const { articles } = await discover('https://www.jornal.com.br/', 1, web({
+    'https://www.jornal.com.br/robots.txt': 'Sitemap: https://www.jornal.com.br/index.xml',
+    'https://www.jornal.com.br/index.xml': '<sitemapindex><sitemap><loc>https://www.jornal.com.br/news.xml</loc></sitemap></sitemapindex>',
+    'https://www.jornal.com.br/news.xml': entry('https://www.jornal.com.br/opiniao/uma-coluna-sobre-juros', '2026-12-01') + entry('https://www.jornal.com.br/politica/camara-aprova-novo-texto', '2026-12-02'),
+  }));
+  assert.deepEqual(articles.map(a => a.genre), ['news', 'opinion']);
+});
+
+test('falls back to homepage links and the opinion section', async () => {
+  const { articles } = await discover('https://www.jornal.com.br/', 1, web({
+    'https://www.jornal.com.br/': '<a href="/politica/camara-aprova-novo-texto">x</a><a href="/opiniao/">Opinião</a><a href="https://outro.com/uma-noticia-de-fora-daqui">y</a>',
+    'https://www.jornal.com.br/opiniao/': '<a href="/opiniao/uma-coluna-sobre-juros">z</a>',
+  }));
+  assert.deepEqual(articles.map(a => new URL(a.url).pathname).sort(), ['/opiniao/uma-coluna-sobre-juros', '/politica/camara-aprova-novo-texto']);
+});
+
+test('sections, stories and galleries are not articles', () => {
+  for (const path of ['/politica/', '/webstories/politica/2026/10/quem-foi-fulano-de-tal/', '/videos/veja-o-gol-da-final', '/politica/blog-do-fulano/'])
+    assert.equal(looksLikeArticle('https://j.com' + path), false, path);
+  assert.equal(looksLikeArticle('https://j.com/politica/2026/10/texto.shtml'), true);
+  assert.equal(genreOf('https://j.com/colunas/fulano/2026/10/texto.shtml'), 'opinion');
+});
