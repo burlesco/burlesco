@@ -15,8 +15,8 @@ const sample = {
   removeElements: ['.wall'],
 };
 
-test('the repo is at version 15.0', () => {
-  assert.equal(pkg.version, '15.0');
+test('the repo is at version 15.1', () => {
+  assert.equal(pkg.version, '15.1');
 });
 
 test('with no version given, both Targets carry the version in package.json', async () => {
