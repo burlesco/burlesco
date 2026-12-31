@@ -1,4 +1,4 @@
-// What a Site runs on its pages at each moment, as statements, and the host
+// What a Publication runs on its pages at each moment, as statements, and the host
 // check that gates it. Shared by every generator, so the Targets place page
 // code the same way. The statements call the helpers in runtime.js.
 import { PAGE_CODE } from './targets.js';
@@ -10,7 +10,7 @@ const RUN = {
   privileged: fn => `(${serializeFunction(fn)})();`,
 };
 
-// techniques: the Site's Techniques for one Target; moment: 'start' or 'idle'.
+// techniques: the Publication's Techniques for one Target; moment: 'start' or 'idle'.
 export function statementsAt(techniques, moment) {
   const statements = Object.entries(PAGE_CODE)
     .filter(([, place]) => place.moment === moment)
@@ -24,7 +24,7 @@ export function statementsAt(techniques, moment) {
   return statements;
 }
 
-// One Site's statements behind a host check generated from its matches.
+// One Publication's statements behind a host check generated from its matches.
 export function guarded(rule, statements) {
   const res = rule.matches.map(m => matchPatternToRegExp(m).toString());
   const check = `[${res.join(', ')}].some(re => re.test(location.href))`;

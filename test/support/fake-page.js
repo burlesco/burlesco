@@ -3,9 +3,9 @@
 // text is laid out.
 //
 // The Site environment and the privileged environment are separate vm
-// contexts that share one document, as in a browser. Only the Site's
+// contexts that share one document, as in a browser. Only the Publication's
 // context has `siteMarker`, so page code can tell where it runs. Code
-// injected through a <script> element runs in the Site's context.
+// injected through a <script> element runs in the Publication's context.
 import vm from 'node:vm';
 import { matchPatternToRegExp } from '../../build/match-pattern.js';
 

@@ -21,7 +21,8 @@ A extensão para Firefox e o userscript são gerados a partir das mesmas regras:
 
 - `rules/<id>.js`: uma regra por site, descrevendo o que fazer em cada um (bloquear pedidos, injetar código etc.);
 - `build/`: o gerador, que transforma as regras na extensão e no userscript;
-- `test/`: os testes, incluindo `test/gate/<id>.js`, o registro do que cada site fazia antes da migração.
+- `test/`: os testes, incluindo `test/gate/<id>.js`, o registro do que cada site fazia antes da migração;
+- `probe/`: a sonda, que diz se um site tem paywall, de que tipo e o que o dispara (veja [`probe/README.md`](probe/README.md)).
 
 Comandos (requer Node 22 e `npm ci`):
 

@@ -1,0 +1,29 @@
+{
+  "name": "paywall-probe",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Works out whether a Publication has a Paywall, which kind, and what triggers it",
+  "type": "module",
+  "scripts": {
+    "probe": "node src/cli.ts",
+    "analyse": "node src/cli.ts --analyse",
+    "compare": "node src/cli.ts --compare",
+    "test": "node --test \"test/*.test.ts\"",
+    "typecheck": "tsc --noEmit"
+  },
+  "engines": {
+    "node": ">=22.18"
+  },
+  "dependencies": {
+    "@mozilla/readability": "^0.6.0",
+    "linkedom": "^0.18.15",
+    "puppeteer-core": "^26.3.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "typescript": "^7.1.2"
+  },
+  "overrides": {
+    "domutils": "^4.1.2"
+  }
+}

@@ -13,7 +13,7 @@
 // Overlap: *.uol.com.br also covers Folha (folha.uol.com.br) and Crusoé
 // (crusoe.uol.com.br). Every matching Rule runs now, but UOL has no page
 // code and its network Techniques are keyed on their own URLs, so the
-// overlap only repeats @match lines. Nothing more runs on those Sites.
+// overlap only repeats @match lines. Nothing more runs on those Publications.
 export default {
   id: 'uol',
   userscript: {

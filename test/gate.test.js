@@ -1,4 +1,4 @@
-// Seam 2: the migration gate. Each Site has a hand-written record of what
+// Seam 2: the migration gate. Each Publication has a hand-written record of what
 // each Target did for it before the migration, compiled from the old
 // sources. The gate checks every Rule against its record through
 // techniquesFor(), so "nothing changed" doesn't rest on browser testing.

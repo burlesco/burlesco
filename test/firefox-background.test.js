@@ -34,7 +34,7 @@ const pageOnly = {
   removeElements: ['.wall'],
 };
 
-test('network Techniques are data in the background, keyed by Site id', async () => {
+test('network Techniques are data in the background, keyed by Publication id', async () => {
   const bg = await background([alpha, pageOnly]);
   assert.deepEqual(bg.networkTechniques(), {
     alpha: {
@@ -106,7 +106,7 @@ const beta = {
   blockRequests: [{ urls: ['*://beta.org/wall.js'] }],
 };
 
-test('a Site switched off in the options page has no network Techniques', async () => {
+test('a Publication switched off in the options page has no network Techniques', async () => {
   const bg = await background([alpha, beta], { sites: { alpha: false, beta: true } });
   assert.equal(bg.blocked('https://cdn.alpha.com/wall/w.js'), false);
   assert.deepEqual(bg.sentHeaders('https://www.alpha.com/a', 'main_frame', { Cookie: 'n=1' }),
@@ -115,7 +115,7 @@ test('a Site switched off in the options page has no network Techniques', async 
   assert.equal(bg.blocked('https://beta.org/wall.js'), true);
 });
 
-test('saved choices take effect at once, and switching back on restores the Site', async () => {
+test('saved choices take effect at once, and switching back on restores the Publication', async () => {
   const bg = await background([alpha, beta]);
   const before = bg.listenerCount();
   await bg.saveChoices({ alpha: false, beta: true });

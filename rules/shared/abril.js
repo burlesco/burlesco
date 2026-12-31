@@ -1,4 +1,4 @@
-// Shared by the Abril Sites (Veja, Superinteressante, Quatro Rodas, Exame).
+// Shared by the Abril Publications (Veja, Superinteressante, Quatro Rodas, Exame).
 
 // Abril's paywall script. The extension only ever blocked it over https.
 const PAYWALL_JS = '*.abril.com.br/wp-content/plugins/abril-plugins/abril-paywall/js/paywall.js*';

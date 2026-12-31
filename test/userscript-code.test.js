@@ -1,5 +1,5 @@
 // Seam 1: the whole build, in memory. Where the userscript runs page code:
-// at which moment, in which environment, on which Sites.
+// at which moment, in which environment, on which Publications.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { build } from '../build/index.js';
@@ -49,7 +49,7 @@ test('each kind of page code runs at its moment, in its environment', async () =
   ]);
 });
 
-test("page code runs only on the Site's matches", async () => {
+test("page code runs only on the Publication's matches", async () => {
   assert.deepEqual((await visit([alpha, beta], 'http://beta.org/x')).log, ['beta @start']);
   assert.equal((await visit([alpha], 'https://alpha.com/')).log.length, 4);
   assert.equal((await visit([alpha], 'https://alpha.net/news/1')).log.length, 4);

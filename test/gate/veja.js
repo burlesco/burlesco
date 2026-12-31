@@ -2,7 +2,7 @@
 //
 // userscript: burlesco/userscript src/burlesco.user.js (v14.2)
 //   - @webRequestItem *.abril.com.br/.../abril-paywall/js/paywall.js* (:99),
-//     shared with every Abril Site
+//     shared with every Abril Publication
 //   - DOMContentLoaded, injected <script> (:286-293, host /abril\.com\.br/):
 //     after 10 s, removes body.disabledByPaywall, .piano-offer-overlay and
 //     #piano_offer

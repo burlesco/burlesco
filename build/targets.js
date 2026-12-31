@@ -6,7 +6,7 @@
 //   network  for network Techniques: the request types it acts on
 //            (blockRequests: the default; an entry may name its own)
 //   page     for page code: the environment it runs in, and the moment.
-//            Start means before the Site's own scripts run; idle means
+//            Start means before the Publication's own scripts run; idle means
 //            after the page has loaded.
 import * as checks from './rule-checks.js';
 import { DEFAULT_REQUEST_TYPES } from './request-types.js';

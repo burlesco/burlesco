@@ -1,5 +1,5 @@
 // Seam 1: the whole build, in memory. The Firefox options page, where a
-// person switches Sites on and off.
+// person switches Publications on and off.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { build } from '../build/index.js';
@@ -33,7 +33,7 @@ const bare = { id: 'bare', name: 'Bare', matches: ['*://bare.org/*'] };
 
 const listed = page => page.switches().map(({ id, name }) => ({ id, name }));
 
-test('the options page lists exactly the Sites with Firefox Techniques, by id and name', async () => {
+test('the options page lists exactly the Publications with Firefox Techniques, by id and name', async () => {
   const page = await open([beta, userscriptOnly, alpha, bare]);
   assert.deepEqual(listed(page).sort((a, b) => a.id.localeCompare(b.id)), [
     { id: 'alpha', name: 'Alpha & Sons' },
@@ -41,7 +41,7 @@ test('the options page lists exactly the Sites with Firefox Techniques, by id an
   ]);
 });
 
-test('choices saved in today\'s format show as saved; Sites with none show on', async () => {
+test('choices saved in today\'s format show as saved; Publications with none show on', async () => {
   const page = await open([alpha, beta, bare], { sites: { alpha: false, oldsite: false } });
   assert.deepEqual(page.switches().map(({ id, checked }) => [id, checked]).sort(),
     [['alpha', false], ['beta', true]]);
@@ -57,7 +57,7 @@ test('saving stores every switch in today\'s format and tells the extension', as
   assert.deepEqual(page.messages, ['update']);
 });
 
-test('the page can switch every Site on or off at once before saving', async () => {
+test('the page can switch every Publication on or off at once before saving', async () => {
   const page = await open([alpha, beta], { sites: { alpha: false } });
   await page.click('all');
   assert.deepEqual(page.switches().map(s => s.checked), [true, true]);

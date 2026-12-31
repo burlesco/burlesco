@@ -6,7 +6,7 @@ export default {
   name: 'O Globo',
   matches: [
     '*://*.oglobo.globo.com/*',
-    // A script host, not a page of the Site. Kept so the userscript's
+    // A script host, not a page of the Publication. Kept so the userscript's
     // @match lines stay as they are today.
     '*://ogjs.infoglobo.com.br/*',
   ],

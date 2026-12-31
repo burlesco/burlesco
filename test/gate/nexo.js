@@ -1,6 +1,6 @@
 // What each Target does for Nexo today, before the migration.
 //
-// userscript: nothing (the Site isn't in burlesco/userscript).
+// userscript: nothing (the Publication isn't in burlesco/userscript).
 // firefox: burlesco/burlesco src/ (v14.0)
 //   - background.js BLOCKLIST.nexo: xhrBlocking of
 //     https://acesso.nexojornal.com.br/paywall/*

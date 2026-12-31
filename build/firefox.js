@@ -1,7 +1,7 @@
 // The Firefox generator: a Manifest V2 extension in dist/firefox/. Every
 // file is text except icon.png, which is a Buffer.
 import { readFileSync } from 'node:fs';
-import { sitesFor, isEmpty, hasTechniques } from './techniques.js';
+import { publicationsFor, isEmpty, hasTechniques } from './techniques.js';
 import { NETWORK, NETWORK_REQUEST_TYPES } from './targets.js';
 import { matchPatternToRegExp } from './match-pattern.js';
 import { statementsAt, guarded } from './page-placement.js';
@@ -24,23 +24,23 @@ const CONTENT = [
 ];
 
 export function firefox(rules, { version }) {
-  const sites = sitesFor(rules, 'firefox');
-  const content = CONTENT.map(c => ({ ...c, sites: sitesAt(sites, c.moment) }))
-    .filter(c => c.sites.length);
+  const publications = publicationsFor(rules, 'firefox');
+  const content = CONTENT.map(c => ({ ...c, publications: publicationsAt(publications, c.moment) }))
+    .filter(c => c.publications.length);
   const files = {
-    'manifest.json': JSON.stringify(manifest(sites, content, version), null, 2) + '\n',
-    'background.js': background(sites),
+    'manifest.json': JSON.stringify(manifest(publications, content, version), null, 2) + '\n',
+    'background.js': background(publications),
     'icon.png': ICON,
     'LICENSE.txt': LICENSE,
     'options.html': optionsPage(rules.filter(rule => hasTechniques(rule, 'firefox'))),
     'options.js': optionsScript(),
   };
-  for (const c of content) files[c.file] = contentScript(c.sites);
+  for (const c of content) files[c.file] = contentScript(c.publications);
   return Object.fromEntries(
     Object.entries(files).map(([name, text]) => [`${FIREFOX_DIR}/${name}`, text]));
 }
 
-function manifest(sites, content, version) {
+function manifest(publications, content, version) {
   return {
     manifest_version: 2,
     name: 'burlesco',
@@ -51,11 +51,11 @@ function manifest(sites, content, version) {
     icons: { 961: 'icon.png' },
     background: { scripts: ['background.js'] },
     content_scripts: content.map(c => ({
-      matches: unique(c.sites.flatMap(s => s.rule.matches)),
+      matches: unique(c.publications.flatMap(p => p.rule.matches)),
       js: [c.file],
       run_at: c.runAt,
     })),
-    permissions: ['webRequest', 'webRequestBlocking', 'storage', ...hostPermissions(sites)],
+    permissions: ['webRequest', 'webRequestBlocking', 'storage', ...hostPermissions(publications)],
     options_ui: { page: 'options.html' },
     browser_specific_settings: {
       gecko: {
@@ -66,12 +66,12 @@ function manifest(sites, content, version) {
   };
 }
 
-// Every URL a network Technique acts on, plus the pages of each Site with
+// Every URL a network Technique acts on, plus the pages of each Publication with
 // any Firefox Technique, so requests those pages start (page code's own
-// fetches too) keep the whole-Site permission today's extension gives them.
+// fetches too) keep the whole-Publication permission today's extension gives them.
 // Exceptions sit inside those URLs.
-function hostPermissions(sites) {
-  const urls = sites.flatMap(({ rule, techniques }) => {
+function hostPermissions(publications) {
+  const urls = publications.flatMap(({ rule, techniques }) => {
     if (Object.values(techniques).every(isEmpty)) return [];
     const network = NETWORK.flatMap(key => techniques[key].flatMap(entry => entry.urls));
     return [...rule.matches, ...network];
@@ -79,11 +79,11 @@ function hostPermissions(sites) {
   return unique(urls).sort();
 }
 
-// The network Techniques as data, keyed by Site id, then the engine that
+// The network Techniques as data, keyed by Publication id, then the engine that
 // carries them out.
-function background(sites) {
+function background(publications) {
   const network = {};
-  for (const { rule, techniques } of sites) {
+  for (const { rule, techniques } of publications) {
     if (NETWORK.every(key => isEmpty(techniques[key]))) continue;
     network[rule.id] = Object.fromEntries(NETWORK.map(key => [key, techniques[key]]));
   }
@@ -97,26 +97,26 @@ function background(sites) {
   ].join('\n\n') + '\n';
 }
 
-// The Sites with something to run at this moment, and what that is.
-const sitesAt = (sites, moment) => sites
+// The Publications with something to run at this moment, and what that is.
+const publicationsAt = (publications, moment) => publications
   .map(({ rule, techniques }) => ({ rule, statements: statementsAt(techniques, moment) }))
-  .filter(s => s.statements.length);
+  .filter(p => p.statements.length);
 
-// Each Site's code runs unless it is switched off in the options page. The
+// Each Publication's code runs unless it is switched off in the options page. The
 // choices are read first, as today's extension does.
-function contentScript(sites) {
-  const bySite = sites.map(s =>
-    `if (sites[${JSON.stringify(s.rule.id)}] !== false) {\n` +
-    `${indent(guarded(s.rule, s.statements), 2)}\n}`);
+function contentScript(publications) {
+  const byPublication = publications.map(p =>
+    `if (sites[${JSON.stringify(p.rule.id)}] !== false) {\n` +
+    `${indent(guarded(p.rule, p.statements), 2)}\n}`);
   return [
     '// Generated by the build from the Rules. Do not edit.',
     "browser.storage.local.get('sites').then(({ sites = {} }) => {\n" +
-      `${indent(bySite.join('\n\n'), 2)}\n});`,
+      `${indent(byPublication.join('\n\n'), 2)}\n});`,
     ...Object.values(pageHelpers).map(fn => fn.toString()),
   ].join('\n\n') + '\n';
 }
 
-// One switch per Site, named as people know it, in alphabetical order.
+// One switch per Publication, named as people know it, in alphabetical order.
 function optionsPage(rules) {
   const items = byName(rules).map(rule =>
     `      <li><input type="checkbox" id="${rule.id}" checked>` +

@@ -1,5 +1,5 @@
 // Seam 2, the migration gate, like gate.test.js: it reads the real Rules.
-// Every Site the pre-migration extension and userscript served must have a
+// Every Publication the pre-migration extension and userscript served must have a
 // Rule (#415, #425). The old sources are gone, so what they covered is kept
 // here as data.
 import { test } from 'node:test';
@@ -19,12 +19,12 @@ const STORED_IDS = [
   'superinteressante', 'uol', 'veja', 'observador', 'valoreconomico',
 ];
 
-// Every Site the userscript @matched (burlesco/userscript
+// Every Publication the userscript @matched (burlesco/userscript
 // src/burlesco.user.js, v14.2), with the Rule that now serves it and a page
 // of each of its @match patterns. Resource hosts it @matched only so
 // @webRequest could reach them (fivewall, infoglobo, netdeal, tinypass,
-// clicrbs APIs) are not Sites.
-const USERSCRIPT_SITES = {
+// clicrbs APIs) are not Publications.
+const USERSCRIPT_PUBLICATIONS = {
   bloomberg: ['https://www.bloomberg.com/'],
   correiopopular: ['https://correio.rac.com.br/'],
   nsctotal: ['https://www.nsctotal.com.br/'],
@@ -78,9 +78,9 @@ test('every id stored by the old options page has a Rule', () => {
   assert.deepEqual(STORED_IDS.filter(id => !byId.has(id)), []);
 });
 
-test('every Site the old userscript served has a Rule matching its pages', () => {
+test('every Publication the old userscript served has a Rule matching its pages', () => {
   const missing = [];
-  for (const [id, pages] of Object.entries(USERSCRIPT_SITES)) {
+  for (const [id, pages] of Object.entries(USERSCRIPT_PUBLICATIONS)) {
     const rule = byId.get(id);
     for (const page of pages) {
       const covered = rule?.matches.some(p => matchPatternToRegExp(p).test(page));

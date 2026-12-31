@@ -1,6 +1,6 @@
 // What each Target does for Revista Oeste today, before the migration.
 //
-// userscript: nothing (the Site isn't in burlesco/userscript).
+// userscript: nothing (the Publication isn't in burlesco/userscript).
 // firefox: burlesco/burlesco src/ (v14.0)
 //   - background.js BLOCKLIST.revistaoeste: scriptBlocking of two
 //     revistaoeste.com scripts (custom-css-js/248859.js and the theme's

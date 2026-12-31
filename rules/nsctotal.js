@@ -17,8 +17,8 @@ export default {
     blockRequests: [{
       urls: [
         'https://paywall.nsctotal.com.br/behaviors',
-        // Older tinypass scripts no Site claims; userscript blocks apply
-        // everywhere, so this tinypass Site carries them.
+        // Older tinypass scripts no Publication claims; userscript blocks apply
+        // everywhere, so this tinypass Publication carries them.
         '*://dashboard.tinypass.com/xbuilder/experience/load*',
         '*://cdn.tinypass.com/api/tinypass.min.js',
       ],
