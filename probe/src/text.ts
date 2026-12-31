@@ -43,8 +43,9 @@ const decodeEntities = (s: string) => s.replace(/&(?:#x([\da-f]+)|#(\d+)|(\w+));
 const HEADLINE = /^(title|headlines?|name|t[íi]tulo|nome|manchete|chamada|titular|nombre|titre|titolo|titel|tytu[łl])$/i;
 
 /** Some Publications leave ad calls inside the article's metadata. Prose has colons, quotes and semicolons too, so only what prose never has counts. */
-const CODE = /[\w$]\(\s*[{['"]|[{,]\s*"?[\w-]+"?\s*:\s*[^{}]*\}|"\s*:\s*[[{]|&&|\|\||\w\.\w+\s*=\s*["'\w]/;
-const CALL = /[\w.$]+\(\s*[{['"][^()]*\)\s*;?|\{[^{}]*:[^{}]*\}/g;
+const CODE = /[\w$]\(\s{0,9}[{['"]|[{,]\s{0,9}"?[\w-]{1,60}"?\s{0,9}:\s{0,9}[^{}]{0,500}\}|"\s{0,9}:\s{0,9}[[{]|&&|\|\||\w\.\w{1,60}\s{0,9}=\s{0,9}["'\w]/;
+// Every repeat is bounded, and names start at their first letter: page data holds long strings without a single space.
+const CALL = /(?<![\w.$])[\w.$]{1,80}\(\s{0,9}[{['"][^()]{0,2000}\)\s{0,9};?|\{[^{}]{0,2000}\}/g;
 /** Takes the code out and keeps the sentences around it. */
 const withoutCode = (s: string) => !CODE.test(s) ? s : squash(s.replace(CALL, ' ')).split(/(?<=[.!?…]["”’»)]?)\s+/).filter(x => !CODE.test(x)).join(' ');
 const splitBody = (s: string) => {
@@ -117,7 +118,7 @@ export function readPage(html: string): PageFacts {
 export function articleInData(root: unknown, anchors: Set<string>): string[] {
   if (!anchors.size) return [];
   // An address holds the headline's words too, and ad code quotes addresses.
-  const has = (s: string) => runs(s.replace(/https?:\S+|\S*(?:\/|%2f)\S*(?:\/|%2f)\S*/gi, ' ')).some(r => anchors.has(r));
+  const has = (s: string) => runs(s.split(/\s+/).map(w => w.replace(/https?:.*/i, '')).filter(w => w.split(/\/|%2f/i).length < 3).join(' ')).some(r => anchors.has(r));
   const prose = (v: unknown, out: string[] = []): string[] => {
     if (typeof v === 'string') { if (v.length > 40 && /\s/.test(v)) out.push(...splitBody(v).filter(p => tokens(p).length >= 8)); }
     else if (v && typeof v === 'object') for (const x of Object.values(v)) prose(x, out);

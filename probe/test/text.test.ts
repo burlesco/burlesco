@@ -67,3 +67,11 @@ test('a list of latest news is a feed whatever language its keys are in', () => 
   for (const key of ['title', 'titulo', 'título', 'manchete', 'titular'])
     assert.equal(wordCount(articleInData(list(key), runSet(prose('a', 1)))), wordCount(prose('a', 1)), key);
 });
+
+test('long strings in page data are read quickly', () => {
+  for (const junk of ['a'.repeat(200_000), '{a:'.repeat(60_000), ',a:'.repeat(60_000), 'a.b '.repeat(50_000), '"x" : '.repeat(30_000)]) {
+    const started = performance.now();
+    articleInData({ junk: `${prose('mine', 1)[0]} && ${junk}` }, runSet(prose('mine', 1)));
+    assert.ok(performance.now() - started < 1500, `${junk.slice(0, 6)} took ${performance.now() - started} ms`);
+  }
+});
