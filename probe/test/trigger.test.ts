@@ -36,6 +36,13 @@ describe('triggers', together, () => {
     assert.equal(news.allowance.countedBy, 'server', all);
     assert.ok(!news.releases.some(r => r.name === 'clear-storage' && r.worked), all);
   });
+  test('meter-once: no size is claimed for an Allowance that lets the reader go on', async () => {
+    const news = await probe('meter-once');
+    const all = JSON.stringify(news);
+    assert.deepEqual(news.triggers.map(t => t.kind), ['allowance'], all);
+    assert.equal(news.allowance.free, null, all);
+    assert.match(news.triggers[0].detail, /^blocked at article 3, but/, all);
+  });
   test('meter-spent: an Allowance used up before the run is not "every article"', async () => {
     const news = await probe('meter-spent');
     const all = JSON.stringify(news);

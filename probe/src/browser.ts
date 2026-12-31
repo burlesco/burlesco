@@ -231,6 +231,8 @@ export class Prober {
   static async launch(opts: { headless?: boolean; timing?: Timing } = {}) {
     const browser = await puppeteer.launch({
       browser: 'firefox', executablePath: FIREFOX, headless: opts.headless ?? true,
+      // The default of 3 minutes would let one stuck command stall the run.
+      protocolTimeout: 40_000,
       extraPrefsFirefox: {
         // Keep pages in the background running at full speed: walls are drawn by timers.
         'dom.timeout.enable_budget_throttling': false, 'dom.min_background_timeout_value': 4,

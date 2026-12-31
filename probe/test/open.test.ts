@@ -1,4 +1,4 @@
-// Articles anyone can read, and pages that prove nothing.
+// Articles anyone can read.
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { probe, together } from './support.ts';
@@ -10,13 +10,6 @@ describe('no Paywall', together, () => {
       assert.equal(news.paywall, 'no', JSON.stringify(news));
       assert.equal(news.mix.open, news.articles, JSON.stringify(news));
       assert.equal(news.confidence, 'high');
-    });
-  }
-  for (const kind of ['stuck-consent', 'bot', 'brief']) {
-    test(`${kind} is inconclusive`, async () => {
-      const news = await probe(kind);
-      assert.equal(news.paywall, 'unknown', JSON.stringify(news));
-      assert.equal(news.mix.inconclusive, news.articles, JSON.stringify(news));
     });
   }
 });

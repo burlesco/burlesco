@@ -290,8 +290,9 @@ function judgeGenre(genre: Genre, all: ArticleFinding[]): GenreFinding {
   const counted = mine.some(a => a.serverCounts);
   const lastFree = Math.max(0, ...mine.flatMap(a => a.visits.filter(v => isFirstVisit(v) && v.outcome === 'readable').map(v => v.order)));
   // An earlier run, or anyone sharing the IP, may have used the count up already.
+  // Then a block says nothing about the article itself.
   const spent = walled.filter(a => a.blockedWhen === 'always' && SPENT.test(a.promptText ?? '') && !a.visits.some(v => v.order < lastFree));
-  const always = walled.filter(a => a.blockedWhen === 'always' && !spent.includes(a) && (!counted || a.visits.some(v => v.outcome === 'blocked' && v.order < lastFree)));
+  const always = walled.filter(a => a.blockedWhen === 'always' && !spent.length && (!counted || a.visits.some(v => v.outcome === 'blocked' && v.order < lastFree)));
   const notes: string[] = [];
   const triggers: GenreFinding['triggers'] = [];
   const firstTime = judged.filter(a => a.visits.some(v => isFirstVisit(v) && v.outcome !== 'unusable'));
@@ -307,9 +308,11 @@ function judgeGenre(genre: Genre, all: ArticleFinding[]): GenreFinding {
   const allowance: GenreFinding['allowance'] = { free: null, atLeast: readTo, countedBy: null };
   if (hit) {
     const control = hit.a.visits.filter(v => v.condition === 'fresh' && v.order > hit.v.order && v.outcome !== 'unusable');
-    allowance.free = hit.v.position - 1;
+    // Some Paywalls appear once and then let the reader go on.
+    const again = seq.filter(s => s.v.outcome === 'readable' && s.v.position > hit.v.position).length;
+    allowance.free = again ? null : hit.v.position - 1;
     allowance.countedBy = !control.length ? null : control.some(v => v.outcome === 'readable') ? 'browser' : 'server';
-    triggers.push({ kind: 'allowance', detail: `blocked from article ${hit.v.position}${allowance.countedBy === 'browser' ? '; a new session reads it again' : ''}` });
+    triggers.push({ kind: 'allowance', detail: `blocked ${again ? 'at' : 'from'} article ${hit.v.position}${again ? `, but ${again} later one(s) in the same session were readable` : ''}${allowance.countedBy === 'browser' ? '; a new session reads it again' : ''}` });
   }
   if (spent.length) {
     triggers.push({ kind: 'allowance', detail: 'the prompt says it was already used up on the first visit' });

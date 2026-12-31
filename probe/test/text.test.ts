@@ -36,3 +36,9 @@ test('takes one article out of page data, not the feed around it', () => {
   const got = articleInData(data, runSet([mine[0]]));
   assert.equal(wordCount(got), wordCount(mine));
 });
+
+test('metadata text loses its markup, its entities and any ad code', () => {
+  const body = '<p>O pre\u00e7o &amp; a taxa &#8220;subiram&#8221; de novo &#99999999; hoje cedo.</p>ads.queue_slot({"unit":"middle","sizes":[[1,1]]})<p>Fim do texto por aqui mesmo.</p>';
+  const page = `<html><head><script type="application/ld+json">${JSON.stringify({ '@type': 'NewsArticle', articleBody: body })}</script></head><body><p>x</p></body></html>`;
+  assert.deepEqual(readPage(page, 'https://j.com/a').body, ['O preço & a taxa “subiram” de novo hoje cedo.', 'Fim do texto por aqui mesmo.']);
+});

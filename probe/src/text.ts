@@ -31,11 +31,12 @@ export type PageFacts = {
 
 const asBool = (v: unknown): boolean | null => v === undefined || v === null ? null : /^true$/i.test(String(v)) ? true : /^false$/i.test(String(v)) ? false : null;
 const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', mdash: '—', ndash: '–', hellip: '…', ldquo: '“', rdquo: '”', lsquo: '‘', rsquo: '’' };
-const unescape = (s: string) => s.replace(/&(?:#x([\da-f]+)|#(\d+)|(\w+));/gi, (all, hex, dec, name) => hex ? String.fromCodePoint(parseInt(hex, 16)) : dec ? String.fromCodePoint(+dec) : ENTITIES[name] ?? all);
+const codePoint = (n: number) => n > 0 && n <= 0x10ffff ? String.fromCodePoint(n) : ' ';
+const decodeEntities = (s: string) => s.replace(/&(?:#x([\da-f]+)|#(\d+)|(\w+));/gi, (all, hex, dec, name) => hex ? codePoint(parseInt(hex, 16)) : dec ? codePoint(+dec) : ENTITIES[name] ?? all);
 /** Some Publications leave ad calls inside the article's metadata. */
 const isCode = (s: string) => /[\w.]+\(\s*[{['"]|[{};]\s*[\w.-]+\s*[:{]|"\s*:\s*[[{"\d]/.test(s);
 const splitBody = (s: string) => {
-  const parts = s.replace(/<\/(p|div|h\d|li)>|<br\s*\/?>/gi, '\n').replace(/<[^>]+>/g, ' ').split(/\n+/).map(p => squash(unescape(p)));
+  const parts = s.replace(/<\/?(p|div|h\d|li|blockquote)\b[^>]*>|<br\s*\/?>/gi, '\n').replace(/<[^>]+>/g, ' ').split(/\n+/).map(p => squash(decodeEntities(p)));
   return parts.filter(p => p && !isCode(p));
 };
 

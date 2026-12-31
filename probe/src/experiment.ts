@@ -46,7 +46,8 @@ export async function investigate(prober: Prober, candidates: Candidate[], plan:
       const reader = await prober.reader();
       let position = 0, walls = 0;
       for (const c of line) {
-        const v = await reader.visit({ ...c, condition: 'sequence', position: ++position, screenshot: shot() });
+        let v = await reader.visit({ ...c, condition: 'sequence', position: ++position, screenshot: shot() });
+        if (v.error) v = await reader.visit({ ...c, condition: 'sequence', position, screenshot: shot() });
         keep(v);
         const f = say(v);
         await pause();
@@ -68,7 +69,8 @@ export async function investigate(prober: Prober, candidates: Candidate[], plan:
     for (const a of walled.filter(a => a.needsReleases || a === sample)) {
       for (const condition of RELEASES) {
         if (condition === 'block-third-party' && finding(a.url)?.verdict === 'soft') continue;
-        const v = await prober.once({ url: a.url, genre, condition, screenshot: shot() });
+        let v = await prober.once({ url: a.url, genre, condition, screenshot: shot() });
+        if (v.error) v = await prober.once({ url: a.url, genre, condition, screenshot: shot() });
         keep(v); say(v); await pause();
       }
     }

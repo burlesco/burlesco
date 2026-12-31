@@ -74,6 +74,8 @@ export const CASES: Record<string, Case> = {
   // Allowances of three articles, counted in different places.
   'meter-cookie': id => ({ body: `${article(id)}<script>${count('cookie')} if (n > 3) { ${removeText} }</script>` }),
   'meter-storage': id => ({ body: `${article(id)}<script>${count('storage')} if (n > 3) { ${removeText} }</script>` }),
+  // Interrupts the third article only.
+  'meter-once': id => ({ body: `${article(id)}<script>${count('cookie')} if (n === 3) { ${removeText} }</script>` }),
   'meter-server': (id, req) => { const n = +(/s=(\d+)/.exec(cookie(req))?.[1] ?? 0) + 1; return n > 3 ? { body: article(id, ps(id, 1)) + INLINE, head: `<script>document.cookie='s=${n};path=/'</script>` } : { body: article(id), head: `<script>document.cookie='s=${n};path=/'</script>` }; },
   'meter-ip': id => ++serverCount > 6 ? { body: article(id, ps(id, 1)) + INLINE } : { body: article(id) },
   // An earlier visitor from this address has already read them all.

@@ -2,7 +2,8 @@
 import type { GenreFinding, PublicationFinding } from './analyse.ts';
 
 const allowance = ({ allowance: a, triggers }: GenreFinding) =>
-  a.countedBy === 'server' ? 'counted by the server, across sessions' : a.free !== null ? `${a.free} free, counted by the ${a.countedBy ?? 'unknown'}`
+  a.countedBy === 'server' ? 'counted by the server, across sessions' : a.free !== null ? `${a.free} free${a.countedBy ? `, counted by the ${a.countedBy}` : ''}`
+    : triggers.some(t => t.kind === 'allowance') ? 'varies'
     : triggers.some(t => t.kind === 'every-article') ? 'none'
       : a.atLeast ? `none reached in ${a.atLeast} articles` : 'not measured';
 const list = (xs: string[]) => xs.length ? xs.join(', ') : '-';
@@ -10,6 +11,7 @@ const cell = (s: string) => s.replace(/\|/g, '\\|').replace(/\s+/g, ' ');
 
 export function report(p: PublicationFinding): string {
   const out = [`## ${p.publication}`, '', `Paywall: **${p.paywall}**. Vendor: ${list(p.vendors)}.`, ''];
+  if (!p.genres.length) return [...out, 'No article was visited, so nothing can be said.', ''].join('\n');
   out.push('| | ' + p.genres.map(g => g.genre).join(' | ') + ' |', '| --- |' + p.genres.map(() => ' --- |').join(''));
   const row = (name: string, f: (g: GenreFinding) => string) => out.push(`| ${name} | ${p.genres.map(g => cell(f(g))).join(' | ')} |`);
   row('Paywall', g => g.paywall === 'yes' ? `yes, ${g.kind}` : g.paywall);

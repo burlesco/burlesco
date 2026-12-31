@@ -9,6 +9,7 @@ import { discover } from './discover.ts';
 import { DEFAULT_PLAN, investigate } from './experiment.ts';
 import { report } from './report.ts';
 import { loadVisits, saveVisit } from './store.ts';
+import type { Visit } from './types.ts';
 
 const { values, positionals } = parseArgs({
   allowPositionals: true,
@@ -49,14 +50,17 @@ if (!positionals.length) {
       const log = (s: string) => console.log(`[${name}] ${s}`);
       mkdirSync(join(dir, name, 'shots'), { recursive: true });
       mkdirSync(join(dir, name, 'visits'), { recursive: true });
-      const { articles, trail } = await discover(home, plan.sequence + plan.articles);
-      log(`found ${articles.length} articles (${trail.join('; ')})`);
       // A browser each, so a crash or a slow site affects one Publication only.
-      const prober = await Prober.launch({ headless: !values.headed });
+      // Whatever was seen before a crash is still analysed.
+      const visits: Visit[] = [];
+      let prober: Prober | undefined;
       try {
-        const visits = await investigate(prober, articles, plan, { screenshots: join(dir, name, 'shots'), log, keep: v => saveVisit(join(dir, name, 'visits'), v) });
-        findings.push(analyse(name, visits));
-      } catch (e) { log(`stopped: ${e}`); process.exitCode = 1; } finally { await prober.close(); }
+        const { articles, trail } = await discover(home, plan.sequence + plan.articles);
+        log(`found ${articles.length} articles (${trail.join('; ')})`);
+        prober = await Prober.launch({ headless: !values.headed });
+        await investigate(prober, articles, plan, { screenshots: join(dir, name, 'shots'), log, keep: v => { visits.push(v); saveVisit(join(dir, name, 'visits'), v); } });
+      } catch (e) { log(`stopped early: ${e}`); process.exitCode = 1; } finally { await prober?.close(); }
+      findings.push(analyse(name, visits));
     }
   };
   await Promise.all(Array.from({ length: Number(values.parallel) }, work));
