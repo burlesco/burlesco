@@ -158,16 +158,19 @@ function judgeVisit(r: Read, ref: string[], refWords: number, declared: number |
   // appear on articles anyone can read.
   const refSet = new Set(refRuns);
   const placed = c.blocks.filter(b => runs(b.text).some(x => refSet.has(x)));
+  // Gaps before the end are collapsed summaries or posts that didn't load.
+  const missingWords = (1 - readable) * refWords;
+  const cutOff = refWords >= 60 && missingWords >= 40 && readable < READABLE && (readable < 0.5 || tailReadable < 0.7);
   const stops = Math.max(0, ...placed.filter(b => b.state === 'visible').map(b => b.y));
   const ends = Math.max(stops, ...placed.map(b => b.y));
-  const gate = c.prompts.filter(p => !promos.has(signature(p)) && (p.overlay || (p.y >= stops - 200 && p.y <= ends + 1500)))
+  // With text missing, a prompt anywhere past the start may have replaced it: a
+  // stray line of the article further down doesn't mean the text continues.
+  const from = cutOff ? Math.min(stops, ...placed.filter(b => b.state === 'visible').map(b => b.y)) : stops;
+  const gate = c.prompts.filter(p => !promos.has(signature(p)) && (p.overlay || (p.y >= from - 200 && p.y <= ends + 1500)))
     .sort((a, b) => Number(b.overlay) - Number(a.overlay) || b.area - a.area)[0] ?? null;
   const out = { ...base, readable, inDocument, inData, states, gate };
 
-  const missingWords = (1 - readable) * refWords;
-  // Gaps before the end are collapsed summaries or posts that didn't load.
-  const cutOff = readable < READABLE && (readable < 0.5 || tailReadable < 0.7);
-  if (refWords >= 60 && cutOff && missingWords >= 40) {
+  if (cutOff) {
     const wall = c.overlays.find(o => CONSENT.test(o.text));
     if (!gate && wall && (states.covered ?? 0) + (states.locked ?? 0) > 0.3) return { ...out, outcome: 'unusable', reason: 'consent wall' };
     const tampered = (states.covered ?? 0) + (states.locked ?? 0) + (states.clipped ?? 0) + (states.blurred ?? 0) + (states.faded ?? 0) > 0.3;
@@ -249,6 +252,7 @@ function judgeArticle(reads: Read[], common: Set<string>, promos: Set<string>): 
   }
   if (out.blockedWhen === 'varies') { out.why.push(`blocked in ${freshBlocked.length} of ${fresh.length} first visits`); out.needsReleases = tried === 0; }
   if (arrived) out.verdict = 'soft';
+  else if (out.declaredFree === true && tried) out.why.push('declared as free and too short to tell a teaser from a whole article');
   else if (tried >= 3) { out.verdict = 'hard'; out.why.push(`no text after ${tried} Releases`); }
   else { out.why.push('text never arrived, Releases not tried yet'); out.needsReleases = true; }
   if (wall.reason) out.why.push(wall.reason);

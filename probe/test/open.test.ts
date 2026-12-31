@@ -12,7 +12,7 @@ describe('no Paywall', together, () => {
       assert.equal(news.confidence, 'high');
     });
   }
-  for (const kind of ['stuck-consent', 'bot']) {
+  for (const kind of ['stuck-consent', 'bot', 'brief']) {
     test(`${kind} is inconclusive`, async () => {
       const news = await probe(kind);
       assert.equal(news.paywall, 'unknown', JSON.stringify(news));

@@ -68,7 +68,7 @@ export function readPage(html: string, url: string): PageFacts {
   const types = main ? typesOf(main) : [];
   const free = asBool(main?.isAccessibleForFree ?? nodes.find(n => 'isAccessibleForFree' in n)?.isAccessibleForFree);
 
-  for (const el of document.querySelectorAll('script,style,noscript,template,iframe,svg,button,form,nav')) el.remove();
+  for (const el of document.querySelectorAll('script,style,noscript,template,iframe,svg,button,form,nav,.twitter-tweet,.instagram-media,.tiktok-embed,.bluesky-embed')) el.remove();
   // Text a Paywall hides is still text that arrived; Readability would skip it.
   for (const el of document.querySelectorAll('[style],[hidden],[aria-hidden]')) for (const a of ['style', 'hidden', 'aria-hidden']) el.removeAttribute(a);
   const title = meta('og:title') || document.title || '';

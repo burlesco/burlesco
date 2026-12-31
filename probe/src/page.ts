@@ -120,7 +120,8 @@ export function capture(arg: { pay: string; locked: boolean }): Omit<Capture, ne
   const fixedRoot = (el: Element) => { for (let e: Element | null = el; e && e !== document.body; e = parentOf(e)) if (/fixed|sticky/.test(getComputedStyle(e).position)) return e; return null; };
 
   const overlays: Capture['overlays'] = [];
-  for (const el of document.querySelectorAll('body *')) {
+  const within = (root: ParentNode): Element[] => [...root.querySelectorAll('*')].flatMap(e => e.shadowRoot ? [e, ...within(e.shadowRoot)] : [e]);
+  for (const el of document.body ? within(document.body) : []) {
     const s = getComputedStyle(el);
     if (s.position !== 'fixed' && !(el.tagName === 'DIALOG' && (el as HTMLDialogElement).open)) continue;
     const r = el.getBoundingClientRect();
@@ -204,12 +205,15 @@ export function acceptConsent(): string | null {
 export function dismissOverlay(): string | null {
   const close = /^(x|×|✕|✖|fechar|close|cerrar|zamknij|agora não|não, obrigad[oa]|not now|no,? thanks|dispensar|dismiss|pular|skip)$/i;
   const closeAttr = /(^|[\s_-])(close|fechar|dismiss|cerrar)/i;
-  for (const o of document.querySelectorAll<HTMLElement>('body *')) {
+  // Ads often live in a shadow root, which querySelectorAll doesn't enter.
+  const within = (root: ParentNode): HTMLElement[] => [...root.querySelectorAll<HTMLElement>('*')].flatMap(e => e.shadowRoot ? [e, ...within(e.shadowRoot)] : [e]);
+  for (const o of document.body ? within(document.body) : []) {
     const s = getComputedStyle(o);
     if (s.position !== 'fixed' && !(o.tagName === 'DIALOG' && (o as HTMLDialogElement).open)) continue;
     const r = o.getBoundingClientRect();
     if (r.width * r.height < 0.1 * innerWidth * innerHeight || s.visibility !== 'visible') continue;
-    for (const b of o.querySelectorAll<HTMLElement>('button, a, [role=button], [aria-label], [class*=close i], [class*=fechar i]')) {
+    for (const b of within(o)) {
+      if (!b.matches('button, a, [role=button], [aria-label], [class*=close i], [class*=fechar i]')) continue;
       const br = b.getBoundingClientRect();
       if (br.width < 6 || br.height < 6 || br.width > 400 || br.height > 120 || getComputedStyle(b).visibility !== 'visible') continue;
       const href = b.getAttribute('href');

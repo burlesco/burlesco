@@ -19,6 +19,7 @@ const OFFER = '<h2>Continue lendo esta matéria</h2><p>Conteúdo exclusivo para 
 const MODAL = `<div class="wall" style="position:fixed;inset:0;background:#fffffff5;z-index:99;padding:100px">${OFFER}</div>`;
 /** A subscription ad anyone can close. Not a Paywall, even on top of one. */
 const promo = (n: number) => `<div id="promo${n}" style="position:fixed;inset:0;z-index:${100 + n};background:#fffffff5;padding:120px"><h2>Verão ${n} com o Jornal</h2><p>Um ano por R$ 1,90 por mês. Assine agora e aproveite.</p><button aria-label="fechar" style="width:24px;height:24px" onclick="this.parentElement.remove()"></button></div>`;
+const inShadow = (html: string) => `<div id="host"></div><script>document.getElementById('host').attachShadow({ mode: 'open' }).innerHTML = ${JSON.stringify(html)};</script>`;
 const INLINE = `<section class="offer" style="padding:40px;height:260px;background:#eee">${OFFER}</section>`;
 const cookie = (req: IncomingMessage) => req.headers.cookie ?? '';
 const googlebot = (req: IncomingMessage) => /googlebot/i.test(req.headers['user-agent'] ?? '');
@@ -35,17 +36,19 @@ export const CASES: Record<string, Case> = {
   // Ads come and go while the page is being read.
   'open-ads': id => ({ body: `${article(id)}<script>setInterval(() => { document.querySelector('iframe')?.remove(); const f = document.createElement('iframe'); f.srcdoc = '<p>anúncio</p>'; document.body.append(f); }, 40)</script>` }),
   // A closed summary at the top, and an embedded post that never loaded.
-  'open-gaps': id => ({ body: article(id, `<div style="display:none"><p>${prose(id + 'resumo', 2).join(' ')}</p></div>${ps(id)}`).replace(/(<p>[^<]*<\/p>\n){2}/, m => `${m}<blockquote style="display:none">${prose(id + 'post', 1)}</blockquote>`) }),
+  'open-gaps': id => ({ body: article(id, `<div style="display:none"><p>${prose(id + 'resumo', 2).join(' ')}</p></div>${ps(id)}`).replace(/(<p>[^<]*<\/p>\n){2}/, m => `${m}<blockquote style="display:none">${prose(id + 'post', 1)}</blockquote><blockquote class="twitter-tweet">${prose(id + 'tweet', 2).join(' ')}</blockquote>`) }),
   short: id => ({ body: article(id, ps(id, 4)) }),
   // Traps: none of these keep text from the reader.
   'open-banner': id => ({ body: `<header><a>Assine</a> <a>Já é assinante? Entre com sua conta</a></header>${article(id)}<section style="height:220px;padding:20px">Assine nossa newsletter e receba conteúdo exclusivo para assinantes toda manhã.</section>` }),
   'open-newsletter': id => ({ body: `${article(id)}<div id="nl" style="position:fixed;inset:0;background:#000c"><div style="background:#fff;margin:150px;padding:50px"><p>Receba as notícias do dia na sua caixa de entrada, sem custo nenhum.</p><button aria-label="Fechar" onclick="document.getElementById('nl').remove()">×</button></div></div>` }),
   'open-consent': id => ({ body: `${article(id)}<div id="ck" style="position:fixed;inset:0;background:#fff;padding:150px"><p>Usamos cookies para melhorar a sua experiência. Leia a política de privacidade.</p><button onclick="document.getElementById('ck').remove()">Aceitar todos</button></div>` }),
   'open-expander': id => ({ body: `${article(id).replace('id="text"', 'id="text" style="max-height:300px;overflow:hidden"')}<button onclick="document.getElementById('text').style.maxHeight='none';this.remove()">Leia mais</button>` }),
-  'open-promos': id => ({ body: article(id) + promo(1) + promo(2) }),
+  'open-promos': id => ({ body: article(id) + promo(1) + inShadow(promo(2)) }),
   // Nothing can be concluded from these.
   'stuck-consent': id => ({ body: `${article(id)}<div style="position:fixed;inset:0;background:#fff;padding:150px"><p>Usamos cookies e dados pessoais. Configure a sua privacidade para seguir.</p><button>Gerenciar opções</button></div>` }),
   bot: () => ({ status: 403, body: '<title>Just a moment...</title><p>Verify you are human</p>' }),
+  // A brief that is complete, over the same offer every article ends with.
+  brief: id => ({ body: article(id, ps(id, 1)) + INLINE, ld: { isAccessibleForFree: true } }),
   // Overlays.
   modal: id => ({ body: article(id) + MODAL }),
   'modal-lock': id => ({ head: '<style>html,body{height:100%;overflow:hidden}</style>', body: `${article(id)}<div style="position:fixed;bottom:0;left:0;right:0;height:45%;background:#fff">${OFFER}</div>` }),
@@ -53,9 +56,11 @@ export const CASES: Record<string, Case> = {
   clip: id => ({ body: article(id).replace('id="text"', 'id="text" style="max-height:220px;overflow:hidden"') + INLINE }),
   fade: id => ({ body: article(id, ps(id).replace(/<p>/g, (m, at) => at ? '<p style="opacity:.05">' : m)) + INLINE }),
   hide: id => ({ body: article(id, ps(id).replace(/<p>/g, (m, at) => at ? '<p style="display:none">' : m)) + INLINE }),
-  'promo-on-top': id => ({ body: CASES.hide(id, null as never).body + promo(1) }),
+  'promo-on-top': id => ({ body: CASES.hide(id, null as never).body + inShadow(promo(1)) }),
   // Text removed, or sent but never shown.
   removal: id => ({ body: `${article(id)}<script>${removeText}</script>` }),
+  // A line of the article is repeated further down, below the prompt.
+  'removal-stray': id => ({ body: `${article(id)}<div style="height:900px"></div><aside><p>${prose(id)[3]}</p></aside><script>${removeText}</script>` }),
   delay: id => ({ body: `${article(id)}<script>setTimeout(() => { ${removeText} }, 1800)</script>` }),
   scroll: id => ({ body: `${article(id)}<script>addEventListener('scroll', () => { ${removeText} }, { once: true })</script>` }),
   unrendered: id => ({ body: `${article(id, ps(id, 1))}${INLINE}<script>window.__STATE__ = ${JSON.stringify({ article: { headline: `Título ${id}`, components: prose(id).map(html => ({ type: 'text', html })) } })}</script>` }),

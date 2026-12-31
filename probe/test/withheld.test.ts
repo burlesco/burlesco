@@ -6,6 +6,7 @@ import { probe, together } from './support.ts';
 type Want = { concealment: string | null; moment: string; release?: string };
 const cases: [string, Want][] = [
   ['removal', { concealment: 'removal', moment: 'load', release: 'read-html' }],
+  ['removal-stray', { concealment: 'removal', moment: 'load', release: 'read-html' }],
   ['delay', { concealment: 'removal', moment: 'delay' }],
   ['scroll', { concealment: 'removal', moment: 'scroll' }],
   ['unrendered', { concealment: 'unrendered', moment: 'load' }],
