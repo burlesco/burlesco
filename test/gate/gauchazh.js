@@ -14,6 +14,9 @@
 //   - background.js BLOCKLIST.gauchazh: scriptBlocking of the same signwall
 //   - content.js INJECTION.gauchazh (document_idle, injected <script>): the
 //     same code, with the same bug
+// Changed on purpose since the migration, on both Targets: the page code
+// appends `style` (#428), and builds the article with DOMParser, dropping
+// markup that can run code and components without HTML.
 export default {
   id: 'gauchazh',
   userscript: {
@@ -24,10 +27,11 @@ export default {
     siteIdle: [[
       '__ISOMORPHIC_DATA__',
       'article_body_components',
-      "insertAdjacentHTML('afterend', content)",
+      'new DOMParser()',
+      'article.after(...content)',
       'stopImmediatePropagation',
       '.paid-content-template::before { display: none; }',
-      '.appendChild(script)',
+      '.appendChild(style)',
     ]],
   },
   firefox: {
@@ -38,10 +42,11 @@ export default {
     siteIdle: [[
       '__ISOMORPHIC_DATA__',
       'article_body_components',
-      "insertAdjacentHTML('afterend', content)",
+      'new DOMParser()',
+      'article.after(...content)',
       'stopImmediatePropagation',
       '.paid-content-template::before { display: none; }',
-      '.appendChild(script)',
+      '.appendChild(style)',
     ]],
   },
 };

@@ -15,9 +15,34 @@ export default {
       const data = JSON.parse(decodeURI(window.__ISOMORPHIC_DATA__)).state.apollo.ROOT_QUERY;
       const key = Object.keys(data).filter(key => key.includes('article'))[0];
 
-      const parts = data[key].article_body_components
-        .map(item => `<div class="article-paragraph">${item.html || item.data.embed}</div>`);
-      const content = parts.reduce((acc, curr) => acc + curr);
+      // Embeds need their iframes and markup, so drop only what can run code
+      // in the page. Scripts never ran here: parsed HTML doesn't run them.
+      const isUnsafe = ({ name, value }) => {
+        if (/^on/i.test(name) || name === 'srcdoc') return true;
+        if (!/^(xlink:href|href|src|action|formaction)$/i.test(name)) return false;
+        try {
+          return new URL(value, document.baseURI).protocol === 'javascript:';
+        } catch {
+          return true;
+        }
+      };
+      const toParagraph = html => {
+        const { body } = new DOMParser().parseFromString(html, 'text/html');
+        body.querySelectorAll('script, object, embed, base, meta, animate, set')
+          .forEach(el => el.remove());
+        body.querySelectorAll('*').forEach(el => {
+          [...el.attributes].filter(isUnsafe).forEach(attr => el.removeAttributeNode(attr));
+        });
+        const paragraph = document.createElement('div');
+        paragraph.className = 'article-paragraph';
+        paragraph.append(...body.childNodes);
+        return paragraph;
+      };
+      // Some components, such as images, have no HTML.
+      const content = data[key].article_body_components
+        .map(item => item.html || item.data?.embed)
+        .filter(Boolean)
+        .map(toParagraph);
 
       while (true) {
         const article = document.querySelector('.article-paragraph');
@@ -26,7 +51,7 @@ export default {
           continue;
         }
 
-        article.insertAdjacentHTML('afterend', content);
+        article.after(...content);
         document.querySelectorAll('.article-paragraph').forEach(item => {
           item.style.opacity = '1';
         });
@@ -39,10 +64,7 @@ export default {
 
         const style = document.createElement('style');
         style.textContent = '.paid-content-template::before { display: none; }';
-        // Known bug, kept by the migration: this should append `style`.
-        // Fix it and remove this comment in https://github.com/burlesco/burlesco/issues/428
-        // eslint-disable-next-line no-undef -- see #428
-        (document.head || document.documentElement).appendChild(script);
+        (document.head || document.documentElement).appendChild(style);
 
         break;
       }
