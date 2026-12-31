@@ -61,3 +61,9 @@ test('prose with colons, quotes and semicolons is not taken for code', () => {
   // A body in one paragraph keeps its text when an ad call sits in the middle.
   assert.equal(read(`Primeira frase do texto. ads.queue_slot({"unit":"middle","sizes":[[1,1]]}); Segunda frase do texto.`), 'Primeira frase do texto. Segunda frase do texto.');
 });
+
+test('a list of latest news is a feed whatever language its keys are in', () => {
+  const list = (key: string) => ({ noticias: ['a', 'b', 'c'].map(id => ({ [key]: `Título ${id}`, url: `/${id}`, resumo: prose(id, 1)[0] })) });
+  for (const key of ['title', 'titulo', 'título', 'manchete', 'titular'])
+    assert.equal(wordCount(articleInData(list(key), runSet(prose('a', 1)))), wordCount(prose('a', 1)), key);
+});

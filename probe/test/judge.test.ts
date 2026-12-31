@@ -10,16 +10,16 @@ type Made = {
   sent: string[];
   /** Paragraphs in front of the reader; everything sent, unless told otherwise. */
   shown?: string[]; hiddenAs?: BlockState;
-  prompt?: boolean; ld?: Record<string, unknown>; condition?: Condition; finalUrl?: string;
+  prompt?: boolean; ld?: Record<string, unknown>; condition?: Condition; position?: number; finalUrl?: string; status?: number;
 };
 const OFFER: Omit<Prompt, 'y'> = { text: 'Assine agora por R$ 1,90 e leia todo o conteúdo exclusivo para assinantes', selector: 'section', overlay: false, area: 300_000 };
 let order = 0;
-function visit(n: number, { sent, shown = sent, hiddenAs, prompt = false, ld, condition = 'fresh', finalUrl }: Made): Visit {
+function visit(n: number, { sent, shown = sent, hiddenAs, prompt = false, ld, condition = 'fresh', position = 1, finalUrl, status = 200 }: Made): Visit {
   const url = `https://jornal.com.br/politica/${n}`;
   const html = `<html><head><title>Título ${n}</title><meta property="og:type" content="article"><script type="application/ld+json">${JSON.stringify({ '@type': 'NewsArticle', headline: `Título ${n}`, ...ld })}</script></head><body><article>${sent.map(p => `<p>${p}</p>`).join('')}</article></body></html>`;
   const blocks = sent.flatMap((text, i) => shown.includes(text) ? [{ text, state: 'visible' as const, y: 200 + i * 100 }] : hiddenAs ? [{ text, state: hiddenAs, y: 200 + i * 100 }] : []);
   return {
-    id: `${String(++order).padStart(3, '0')}-${condition}`, url, genre: 'news', condition, position: 1, order, at: '', ms: 1, error: null, status: 200, finalUrl: finalUrl ?? url,
+    id: `${String(++order).padStart(3, '0')}-${condition}`, url, genre: 'news', condition, position, order, at: '', ms: 1, error: null, status, finalUrl: finalUrl ?? url,
     capture: { url, title: `Título ${n}`, links: 40, bodyChars: 9000, viewport: 900, blocks, prompts: prompt ? [{ ...OFFER, y: 300 + shown.length * 100 }] : [], overlays: [] },
     scrollLocked: false, samples: [{ t: 0, phase: 'load', words: 100, overlay: false, lock: false }], actions: [], hosts: [], paywallRequests: [], blocked: [], storageKeys: [], documentHtml: html, renderedHtml: html, data: [], screenshot: null,
   };
@@ -87,4 +87,64 @@ test('an article that moved to another host is judged, and the move is reported'
   assert.deepEqual(f.movedTo, ['www.novojornal.com']);
   const login = judge(n => ({ sent: text(n, 14), finalUrl: `https://conta.jornal.com.br/entrar` }));
   assert.equal(login.paywall, 'unknown');
+});
+
+const open = (n: number, more: Partial<Made> = {}) => visit(n, { sent: text(n, 14), ...more });
+const stopped = (n: number, more: Partial<Made> = {}) => open(n, { shown: text(n, 2), hiddenAs: 'covered', prompt: true, ...more });
+const nth = (position: number) => ({ condition: 'sequence' as const, position });
+
+test('an Allowance enforced by sending the reader away is an Allowance', () => {
+  for (const away of [{ finalUrl: 'https://conta.jornal.com.br/entrar' }, { status: 401 }, { status: 402 }]) {
+    const f = analyse('jornal', [...[1, 2, 3].map(n => open(n)), ...[1, 2, 3].map(n => open(n, nth(n))), ...[4, 5].flatMap(n => [open(n, { ...nth(n), ...away }), open(n)])]);
+    const news = f.genres[0], all = JSON.stringify(news);
+    assert.equal(news.kind, 'soft', all);
+    assert.deepEqual(news.triggers.map(t => t.kind), ['allowance'], all);
+    assert.equal(news.allowance.free, 3, all);
+  }
+});
+
+test('when the later pages of a sequence fail, "no Paywall" is not certain', () => {
+  const f = analyse('jornal', [...[1, 2, 3].map(n => open(n)), ...[1, 2, 3].map(n => open(n, nth(n))), ...[4, 5].map(n => open(n, { ...nth(n), status: 429 }))]);
+  assert.notEqual(f.genres[0].confidence, 'high');
+  assert.match(f.genres[0].notes.join(), /can't be ruled out/);
+});
+
+test('a Paywall that comes and goes is not a count kept by the server', () => {
+  const f = analyse('jornal', [open(1), open(2), open(3), open(4), open(1, nth(1)), stopped(2, nth(2)), stopped(2), open(1), open(3, nth(3)), open(4, nth(4))]);
+  const news = f.genres[0], all = JSON.stringify(news);
+  assert.equal(f.articles[1].blockedWhen, 'varies', all);
+  assert.equal(news.allowance.countedBy, null, all);
+  assert.notEqual(news.confidence, 'high', all);
+  assert.doesNotMatch(news.notes.join(), /server/, all);
+});
+
+test('the size of an Allowance counts the articles read, not the ones opened', () => {
+  for (const fifth of [stopped(5, nth(5)), open(5, { ...nth(5), status: 503 })]) {
+    const f = analyse('jornal', [...[1, 2, 3, 4].map(n => open(n)), ...[1, 2, 3, 4].map(n => open(n, nth(n))), fifth, ...(fifth.status === 503 ? [] : [stopped(5), stopped(5)]), open(6, nth(6)), stopped(7, nth(7)), open(7), open(6)]);
+    assert.equal(f.genres[0].allowance.free, 5, JSON.stringify(f.genres[0]));
+  }
+});
+
+test('an offer seen beside whole articles does not prove a short text whole', () => {
+  const f = judge(n => ({ sent: text(n, n < 3 ? 14 : 3), prompt: true }));
+  assert.deepEqual(f.articles.map(a => a.verdict), ['open', 'open', 'inconclusive', 'inconclusive']);
+});
+
+test('an article new readers see to the end, and later ones do not, is Soft', () => {
+  const brief = (n: number, more: Partial<Made> = {}) => visit(n, { sent: text(n, 3), prompt: true, ...more });
+  const cut = (n: number, more: Partial<Made> = {}) => brief(n, { shown: text(n, 1), ...more });
+  const f = analyse('jornal', [brief(1), open(2), open(2, nth(1)), cut(1, nth(2)), brief(1)]);
+  assert.equal(f.articles[0].verdict, 'soft', JSON.stringify(f.articles[0]));
+});
+
+test('an Allowance is a range when an article before its end may have been a teaser', () => {
+  const f = analyse('jornal', [open(1), open(2), open(1, nth(1)), open(2, nth(2)), visit(3, { sent: text(3, 3), prompt: true, ...nth(3) }), stopped(4, nth(4)), open(4)]);
+  const { free, atLeast, atMost } = f.genres[0].allowance;
+  assert.deepEqual({ free, atLeast, atMost }, { free: null, atLeast: 2, atMost: 3 });
+});
+
+test('an ad beside a text shorter than its declared length does not make it blocked', () => {
+  const f = judge(n => ({ sent: text(n, n < 4 ? 14 : 5), prompt: true, ld: n < 4 ? undefined : { wordCount: 900 } }));
+  assert.equal(f.articles[3].verdict, 'inconclusive');
+  assert.equal(f.articles[3].blockedWhen, null);
 });

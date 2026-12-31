@@ -1,5 +1,5 @@
 // What the analysis concludes, from one visit up to a whole Publication.
-import type { Asks, BlockState, Concealment, Condition, Genre, Moment, Prompt, ReleaseName, Verdict } from './types.ts';
+import type { Asks, Concealment, Condition, Genre, HiddenState, Moment, Prompt, ReleaseName, Verdict } from './types.ts';
 
 /** Why a visit counts as blocked. */
 export type Cause =
@@ -12,9 +12,11 @@ export type VisitFinding = {
   /** `unclear`: all the known text was there, but a prompt followed it and nothing says whether there is more. */
   outcome: 'readable' | 'blocked' | 'unclear' | 'unusable';
   cause: Cause | null; reason: string;
+  /** Sent somewhere else, or refused with HTTP 401 or 402, instead of getting the article. */
+  turnedAway: boolean;
   /** Shares of the reference text, 0 to 1. */
   readable: number; inDocument: number; inData: number;
-  states: Partial<Record<Exclude<BlockState, 'visible'> | 'absent', number>>;
+  states: Partial<Record<HiddenState | 'absent', number>>;
   prompt: Prompt | null; moment: Moment | null; delayMs: number | null; scrollLocked: boolean;
 };
 
@@ -40,7 +42,8 @@ export type GenreFinding = {
   genre: Genre; articles: number; mix: Record<Verdict, number>;
   paywall: 'yes' | 'no' | 'unknown'; kind: 'soft' | 'hard' | 'mixed' | null;
   triggers: { kind: 'every-article' | 'selected-articles' | 'allowance'; detail: string }[];
-  allowance: { free: number | null; atLeast: number; countedBy: 'browser' | 'server' | null };
+  /** `free` is null when the size isn't known exactly; then it lies between `atLeast` and `atMost`, if that is known. */
+  allowance: { free: number | null; atLeast: number; atMost: number | null; countedBy: 'browser' | 'server' | null };
   moments: Moment[]; concealments: string[]; releases: { name: ReleaseName; worked: number; tried: number }[];
   asks: Asks[]; promptText: string | null; confidence: Confidence; notes: string[];
 };
@@ -48,11 +51,22 @@ export type GenreFinding = {
 export type PublicationFinding = { publication: string; paywall: 'yes' | 'no' | 'unknown'; movedTo: string[]; vendors: string[]; genres: GenreFinding[]; articles: ArticleFinding[] };
 
 export const isReader = (v: { condition: Condition }) => v.condition === 'fresh' || v.condition === 'sequence';
+/** Share of the article under something drawn over the page. */
+export const drawnOver = ({ states }: VisitFinding) => (states.covered ?? 0) + (states.locked ?? 0);
 /** A new session, whether or not more articles followed in it. */
 export const isFirstVisit = (v: { condition: Condition; position: number }) => v.condition === 'fresh' || (v.condition === 'sequence' && v.position === 1);
 /** When a first-time reader last got through an article. */
 export const lastFreeVisit = (articles: ArticleFinding[]) =>
   Math.max(0, ...articles.flatMap(a => a.visits.filter(v => isFirstVisit(v) && v.outcome === 'readable').map(v => v.order)));
+
+/** A prompt that says the Allowance is used up, e.g. "Você atingiu seu limite de matérias livres". */
+const SPENT = /(atingiu|alcançou|chegou ao|esgotou|excedeu)\b.{0,30}\blimite|limite de .{0,30}\b(atingido|esgotado)|(reached|used up|exceeded) (your|the) .{0,30}(limit|free articles)|(alcanzado|agotado|superado) .{0,20}límite/i;
+/** Blocked for good by an Allowance used up before this visit: that says nothing about the article itself. */
+export const isSpent = (a: ArticleFinding) => a.blockedWhen === 'always' && SPENT.test(a.promptText ?? '');
+
+/** The size of an Allowance that was reached, in words. */
+export const sizeOf = ({ free, atLeast, atMost }: GenreFinding['allowance']) =>
+  free !== null ? `${free} free` : atMost !== null ? `${atLeast} to ${atMost} free` : 'size unknown';
 
 /** The answer for a whole Publication, from the answer for each Genre. */
 export const overall = (genres: GenreFinding[]): PublicationFinding['paywall'] =>

@@ -1,9 +1,9 @@
 // What the visits to one article say together: its verdict, and how the Paywall works on it.
-import { isFirstVisit, isReader, type ArticleFinding, type VisitFinding } from './findings.ts';
-import { DELIVERED, judgeVisit, movedTo, unusable } from './judge-visit.ts';
+import { drawnOver, isFirstVisit, isReader, type ArticleFinding, type VisitFinding } from './findings.ts';
+import { DELIVERED, DRAWN_OVER, judgeVisit, movedTo, TOO_SHORT, unusable } from './judge-visit.ts';
 import { REGISTER } from './page.ts';
 import { declaredFree, isLong, isShort, isWhole, referenceFor, type Read, type Reference } from './reference.ts';
-import { RELEASES, type Asks, type Genre } from './types.ts';
+import { HIDDEN_STATES, RELEASES, type Asks, type Genre } from './types.ts';
 import { vendorsOf } from './vendors.ts';
 
 /** Below this many words, text a Paywall held back may itself be only a teaser. */
@@ -17,8 +17,6 @@ const asksOf = (texts: string[]): Asks | null => {
   return pay && reg ? 'either' : pay ? 'subscription' : reg ? 'registration' : null;
 };
 
-const STATE_NAMES = ['covered', 'locked', 'clipped', 'blurred', 'faded', 'hidden'] as const;
-
 /** Was only the start of the article ever sent? `unknown` when the evidence allows both. */
 function extentOf(ref: Reference, visits: VisitFinding[], firstBlocked: VisitFinding): 'whole' | 'teaser' | 'unknown' {
   const endsShort = (v: VisitFinding) => v.cause === 'teaser' || v.cause === 'short';
@@ -29,9 +27,10 @@ function extentOf(ref: Reference, visits: VisitFinding[], firstBlocked: VisitFin
   }
   if (isLong(ref) || isWhole(ref) || visits.some(v => v.outcome === 'readable')) return 'whole';
   if (visits.some(endsShort)) return 'teaser';
+  // The reader was cut off before a point that other readers got past.
+  if (drawnOver(firstBlocked) <= DRAWN_OVER && asReader.some(v => v.outcome === 'unclear')) return 'whole';
   // A Paywall drawn over the text hides where that text stops.
-  const drawnOver = (firstBlocked.states.covered ?? 0) + (firstBlocked.states.locked ?? 0) > 0.3;
-  return isShort(ref) || ref.words < BRIEF || drawnOver || visits.some(v => v.outcome === 'unclear') ? 'unknown' : 'whole';
+  return isShort(ref) || ref.words < BRIEF || drawnOver(firstBlocked) > DRAWN_OVER || visits.some(v => v.outcome === 'unclear') ? 'unknown' : 'whole';
 }
 
 export function judgeArticle(reads: Read[], common: Set<string>, promos: Set<string>): ArticleFinding {
@@ -43,6 +42,9 @@ export function judgeArticle(reads: Read[], common: Set<string>, promos: Set<str
   const genre: Genre = /opini[aãoó]|\bcolun|editorial|\bblogs?\b/i.test(sections) ? 'opinion' : first.visit.genre;
 
   const asReader = visits.filter(isReader);
+  // Turned away from an article that other readers got: that is a Paywall at work.
+  if (asReader.some(v => v.outcome === 'readable')) for (const v of asReader)
+    if (v.turnedAway) Object.assign(v, { outcome: 'blocked', cause: 'withheld', moment: 'server', states: { absent: 1 } });
   const used = asReader.filter(v => v.outcome !== 'unusable');
   const blocked = used.filter(v => v.outcome === 'blocked');
   const fresh = used.filter(isFirstVisit);
@@ -70,20 +72,20 @@ export function judgeArticle(reads: Read[], common: Set<string>, promos: Set<str
 
   const firstBlocked = blocked[0];
   const firstBlockedRead = reads.find(r => r.visit.id === firstBlocked.id)!;
-  const byState = STATE_NAMES.filter(s => (firstBlocked.states[s] ?? 0) > 0.1);
+  const byState = HIDDEN_STATES.filter(s => (firstBlocked.states[s] ?? 0) > 0.1);
   const concealed = byState.reduce((n, s) => n + firstBlocked.states[s]!, 0);
   const absent = firstBlocked.states.absent ?? 0;
   const extent = extentOf(ref, visits, firstBlocked);
   // Text that arrived in any visit, shown or not, was within a browser's reach.
-  const arrived = extent === 'whole' && ref.words >= 60 && visits.some(v => v.outcome !== 'unusable' && Math.max(v.readable, v.inDocument, v.inData) >= DELIVERED);
+  const arrived = extent === 'whole' && ref.words >= TOO_SHORT && visits.some(v => v.outcome !== 'unusable' && Math.max(v.readable, v.inDocument, v.inData) >= DELIVERED);
   if (!arrived) { /* nothing to conceal */ } else if (concealed >= 0.1 && concealed >= absent) { out.concealment = 'overlay'; out.concealedBy = [...byState]; }
   else if (firstBlocked.inDocument >= DELIVERED) out.concealment = 'removal';
   else if (firstBlocked.inData >= DELIVERED) out.concealment = 'unrendered';
   out.moment = extent === 'teaser' ? 'server' : firstBlocked.moment; out.delayMs = extent === 'teaser' ? null : firstBlocked.delayMs;
-  out.asks = asksOf([firstBlocked.prompt?.text, ...firstBlockedRead.visit.capture!.overlays.map(o => o.text)].filter((t): t is string => !!t));
+  out.asks = asksOf([firstBlocked.prompt?.text, ...(firstBlockedRead.visit.capture?.overlays ?? []).map(o => o.text)].filter((t): t is string => !!t));
   out.promptText = firstBlocked.prompt?.text.slice(0, 200) ?? null;
 
-  const works = (v: VisitFinding) => v.outcome === 'readable' && ref.words >= 60;
+  const works = (v: VisitFinding) => v.outcome === 'readable' && ref.words >= TOO_SHORT;
   if (out.concealment && firstBlocked.inDocument >= DELIVERED) out.releases.push({ name: 'read-html', works: true });
   if (out.blockedWhen === 'after-allowance') out.releases.push({ name: 'clear-storage', works: !out.serverCounts });
   for (const name of tried) out.releases.push({ name, works: visits.some(v => v.condition === name && works(v)) });

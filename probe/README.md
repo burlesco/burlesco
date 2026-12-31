@@ -28,7 +28,7 @@ For news and for opinion separately:
 | Asks for | a subscription or a free account, with the prompt's own words |
 | Confidence | high, medium or low, with notes on whatever stayed inconclusive |
 
-If the articles have moved to another host, the report names it.
+If the Publication has moved to another host, the report names it.
 
 Each run is saved in `results/`, which Git ignores: `report.md`, `run.json`, plus a `findings.json`, the visits and the screenshots of each Publication. `run.json` holds the settings and the public IP address the run came from, since some Publications count articles per IP. The address comes from api.ipify.org, is stored only there, and stays empty if that service can't be reached.
 
@@ -43,7 +43,7 @@ To be surer of an answer, run the probe twice and compare. Whatever the two runs
 
 A visit only records evidence: the HTML, page data, what was visible, prompts, screenshots. The judgement comes afterwards, by comparing the text a reader could see with the fullest copy of the same article that any visit received.
 
-A subscription prompt alone proves nothing, since open articles have them too. When a prompt follows text the reader can see in full, the probe needs to know whether that text is the whole article. It is when its length matches the one the page declares, or when it has 500 words or more. It is a teaser when the page declares a much longer text, or when it has fewer than 100 words and is declared as paid; that last case is noted, and lowers the confidence. Otherwise the verdict is *inconclusive*.
+A subscription prompt alone proves nothing, since open articles have them too. When a prompt follows text the reader can see in full, the probe needs to know whether that text is the whole article. It is when its length matches the one the page declares, or when it has 500 words or more. It is a teaser when the page declares a much longer text, or when it has fewer than 100 words and is declared as paid; that last case is noted, and lowers the confidence. Otherwise the verdict is *inconclusive*, even if the same prompt also appears beside whole articles.
 
 When something else gets in the way (a Consent wall, a Bot wall, a page that isn't an article), the verdict is *inconclusive*, not a guess.
 

@@ -37,3 +37,10 @@ test('sections, stories and galleries are not articles', () => {
   assert.equal(looksLikeArticle('https://j.com/politica/2026/10/texto.shtml'), true);
   assert.equal(genreOf('https://j.com/colunas/fulano/2026/10/texto.shtml'), 'opinion');
 });
+
+test('a Publication whose homepage redirects is followed to its new address', async () => {
+  const get = async (url: string) => url === 'https://www.jornal.com.br/' ? { text: '<a href="/politica/camara-aprova-novo-texto">x</a>', url: 'https://novojornal.net/' } : null;
+  const { articles, movedTo } = await discover('https://www.jornal.com.br/', 1, get);
+  assert.deepEqual(articles.map(a => a.url), ['https://novojornal.net/politica/camara-aprova-novo-texto']);
+  assert.equal(movedTo, 'novojornal.net');
+});

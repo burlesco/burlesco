@@ -39,6 +39,9 @@ const asBool = (v: unknown): boolean | null => v === undefined || v === null ? n
 const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', mdash: '—', ndash: '–', hellip: '…', ldquo: '“', rdquo: '”', lsquo: '‘', rsquo: '’' };
 const codePoint = (n: number) => n > 0 && n <= 0x10ffff ? String.fromCodePoint(n) : ' ';
 const decodeEntities = (s: string) => s.replace(/&(?:#x([\da-f]+)|#(\d+)|(\w+));/gi, (all, hex, dec, name) => hex ? codePoint(parseInt(hex, 16)) : dec ? codePoint(+dec) : ENTITIES[name] ?? all);
+/** Field names for a headline in page data, in the languages Publications write their code in. */
+const HEADLINE = /^(title|headlines?|name|t[íi]tulo|nome|manchete|chamada|titular|nombre|titre|titolo|titel|tytu[łl])$/i;
+
 /** Some Publications leave ad calls inside the article's metadata. Prose has colons, quotes and semicolons too, so only what prose never has counts. */
 const CODE = /[\w$]\(\s*[{['"]|[{,]\s*"?[\w-]+"?\s*:\s*[^{}]*\}|"\s*:\s*[[{]|&&|\|\||\w\.\w+\s*=\s*["'\w]/;
 const CALL = /[\w.$]+\(\s*[{['"][^()]*\)\s*;?|\{[^{}]*:[^{}]*\}/g;
@@ -121,7 +124,7 @@ export function articleInData(root: unknown, anchors: Set<string>): string[] {
     return out;
   };
   // A list of teasers, each with its own link and headline, is a feed, not an article.
-  const isFeed = (v: unknown) => Array.isArray(v) && v.filter(x => x && typeof x === 'object' && Object.keys(x).some(k => /^(web_?)?url$|link|canonical|slug|path|publish/i.test(k)) && ['title', 'headline', 'headlines', 'name'].some(k => k in x)).length >= 2;
+  const isFeed = (v: unknown) => Array.isArray(v) && v.filter(x => x && typeof x === 'object' && Object.keys(x).some(k => /^(web_?)?url$|link|href|canonical|slug|path|publi[sc]/i.test(k)) && Object.keys(x).some(k => HEADLINE.test(k))).length >= 2;
   let best: string[] = [];
   const consider = (p: string[]) => { const u = [...new Set(p)]; if (wordCount(u) > wordCount(best) && wordCount(u) < 15000) best = u; };
   const visit = (v: unknown, lists: unknown[][]) => {

@@ -2,7 +2,8 @@
 // from it. The two are kept apart so saved evidence can be analysed again
 // without visiting the Publication.
 
-export type Genre = 'news' | 'opinion';
+export const GENRES = ['news', 'opinion'] as const;
+export type Genre = typeof GENRES[number];
 
 /** How a visit was made. `fresh` and `sequence` are how a reader arrives; the rest are Releases. */
 export type Condition =
@@ -10,7 +11,7 @@ export type Condition =
   | 'sequence' // the k-th article opened in one shared context
   | 'referer-google'
   | 'ua-googlebot'
-  | 'block-vendor' // known paywall scripts blocked
+  | 'block-vendor' // known Paywall scripts blocked
   | 'block-third-party'; // every third-party script blocked
 
 export const RELEASES = ['referer-google', 'block-vendor', 'ua-googlebot', 'block-third-party'] as const;
@@ -18,7 +19,10 @@ export const RELEASES = ['referer-google', 'block-vendor', 'ua-googlebot', 'bloc
 export type ReleaseName = typeof RELEASES[number] | 'read-html' | 'clear-storage';
 
 /** Whether a reader can see a block of text, and if not, what stops them. */
-export type BlockState = 'visible' | 'hidden' | 'faded' | 'blurred' | 'clipped' | 'covered' | 'locked';
+export type BlockState = 'visible' | HiddenState;
+/** What keeps text on the page from the reader, the most telling first. */
+export const HIDDEN_STATES = ['covered', 'locked', 'clipped', 'blurred', 'faded', 'hidden'] as const;
+export type HiddenState = typeof HIDDEN_STATES[number];
 
 export type Block = { text: string; state: BlockState; y: number };
 
@@ -48,7 +52,7 @@ export type Visit = {
   samples: Sample[];
   /** Buttons pressed: consent accepted, dialogs closed, "read more" expanded. */
   actions: string[];
-  /** Third-party hosts, plus the URLs of requests that look paywall-related. */
+  /** Third-party hosts, plus the URLs of requests that look Paywall-related. */
   hosts: string[]; paywallRequests: string[]; blocked: string[];
   storageKeys: string[];
   documentHtml: string; renderedHtml: string;

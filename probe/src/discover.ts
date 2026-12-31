@@ -1,5 +1,6 @@
 // Finds recent articles from a homepage URL alone: news sitemap, then RSS,
 // then links on the homepage.
+import { plainHost } from './hosts.ts';
 import type { Genre } from './types.ts';
 
 export type Found = { url: string; published: string | null; genre: Genre };
@@ -39,10 +40,15 @@ function spread(articles: Found[]): Found[] {
   return Array.from({ length: Math.max(0, ...turns.map(t => t.length)) }, (_, i) => turns.flatMap(t => t[i] ?? [])).flat();
 }
 
-export async function discover(home: string, want: number, get: Fetch = httpGet, now = Date.now()): Promise<{ articles: Found[]; trail: string[] }> {
+export async function discover(home: string, want: number, get: Fetch = httpGet, now = Date.now()): Promise<{ articles: Found[]; trail: string[]; movedTo: string | null }> {
   const trail: string[] = [];
+  const page = await get(home);
+  // A Publication that moved has its articles at the new address.
+  const movedTo = page && plainHost(page.url) !== plainHost(home) ? new URL(page.url).hostname : null;
+  if (page) home = page.url;
+  if (movedTo) trail.push(`moved to ${movedTo}`);
   const base = new URL(home);
-  const own = base.hostname.replace(/^www\./, '');
+  const own = plainHost(home);
   const found = new Map<string, Found>();
   const add = (url: string | null, published: string | null) => {
     try {
@@ -74,7 +80,6 @@ export async function discover(home: string, want: number, get: Fetch = httpGet,
   }
 
   if (!enough()) {
-    const page = await get(home);
     if (!page) trail.push('homepage unreachable');
     else {
       const feeds = [...page.text.matchAll(/<link[^>]+application\/(?:rss|atom)\+xml[^>]*>/gi)].map(m => m[0].match(/href=["']([^"']+)/)?.[1]).filter(h => h !== undefined);
@@ -98,5 +103,5 @@ export async function discover(home: string, want: number, get: Fetch = httpGet,
   }
   // Some feeds stopped years ago, so homepage links (undated) go before old entries.
   const time = (f: Found) => (f.published && Date.parse(f.published)) || now - 14 * DAY;
-  return { articles: spread([...found.values()].sort((a, b) => time(b) - time(a))), trail };
+  return { articles: spread([...found.values()].sort((a, b) => time(b) - time(a))), trail, movedTo };
 }

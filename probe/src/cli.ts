@@ -11,7 +11,7 @@ import { discover } from './discover.ts';
 import { DEFAULT_PLAN, investigate } from './experiment.ts';
 import type { PublicationFinding } from './findings.ts';
 import { report } from './report.ts';
-import { loadRun, loadVisits, publicAddress, saveRun, saveVisit } from './store.ts';
+import { loadRun, loadVisits, publicAddress, saveRun, saveVisit, type Run } from './store.ts';
 import type { Visit } from './types.ts';
 
 const { values, positionals } = parseArgs({
@@ -38,7 +38,7 @@ function write(dir: string, findings: PublicationFinding[]) {
 }
 
 /** Judges both runs with today's code, whatever judged them when they were made. */
-const judgeAgain = (dir: string) => readdirSync(dir).filter(n => existsSync(join(dir, n, 'visits'))).map(n => analyse(n, loadVisits(join(dir, n, 'visits'))));
+const judgeAgain = (dir: string) => readdirSync(dir).filter(n => existsSync(join(dir, n, 'visits'))).map(n => analyse(n, loadVisits(join(dir, n, 'visits')), loadRun(dir).movedTo?.[n]));
 
 if (!positionals.length) {
   console.error(`Usage: npm run probe -- <homepage URL or name>...\nNames: ${Object.keys(known).join(', ')}`);
@@ -61,7 +61,8 @@ if (!positionals.length) {
   // Old visits in there would be analysed together with the new ones.
   if (existsSync(dir) && readdirSync(dir).length) throw new Error(`${dir} already holds a run: choose another --out`);
   mkdirSync(dir, { recursive: true });
-  saveRun(dir, { startedAt: new Date().toISOString(), address: await publicAddress(), ...plan });
+  const run: Run = { startedAt: new Date().toISOString(), address: await publicAddress(), articles: plan.articles, sequence: plan.sequence, movedTo: {} };
+  saveRun(dir, run);
   const findings: PublicationFinding[] = [];
   const work = async () => {
     for (let next = publications.shift(); next; next = publications.shift()) {
@@ -74,12 +75,13 @@ if (!positionals.length) {
       const visits: Visit[] = [];
       let prober: Prober | undefined;
       try {
-        const { articles, trail } = await discover(home, plan.sequence + plan.articles);
+        const { articles, trail, movedTo } = await discover(home, plan.sequence + plan.articles);
         log(`found ${articles.length} articles (${trail.join('; ')})`);
+        if (movedTo) { run.movedTo[name] = movedTo; saveRun(dir, run); }
         prober = await Prober.launch({ headless: !values.headed });
         await investigate(prober, articles, plan, { screenshots: join(dir, name, 'shots'), log, keep: v => { visits.push(v); saveVisit(join(dir, name, 'visits'), v); } });
       } catch (e) { log(`stopped early: ${e}`); process.exitCode = 1; } finally { await prober?.close(); }
-      findings.push(analyse(name, visits));
+      findings.push(analyse(name, visits, run.movedTo[name]));
     }
   };
   await Promise.all(Array.from({ length: parallel }, work));

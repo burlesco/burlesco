@@ -1,9 +1,7 @@
 // What the articles of one Genre say together: is there a Paywall, and what triggers it?
-import { isFirstVisit, lastFreeVisit, type ArticleFinding, type GenreFinding } from './findings.ts';
+import { isFirstVisit, isSpent, lastFreeVisit, type ArticleFinding, type GenreFinding } from './findings.ts';
+import { NOT_ARTICLE } from './judge-visit.ts';
 import type { Genre } from './types.ts';
-
-/** A prompt that says the Allowance is used up, e.g. "Você atingiu seu limite de matérias livres". */
-export const SPENT = /(atingiu|alcançou|chegou ao|esgotou|excedeu)\b.{0,30}\blimite|limite de .{0,30}\b(atingido|esgotado)|(reached|used up|exceeded) (your|the) .{0,30}(limit|free articles)|(alcanzado|agotado|superado) .{0,20}límite/i;
 
 export function judgeGenre(genre: Genre, all: ArticleFinding[]): GenreFinding {
   const mine = all.filter(a => a.genre === genre);
@@ -17,7 +15,7 @@ export function judgeGenre(genre: Genre, all: ArticleFinding[]): GenreFinding {
   const lastFree = lastFreeVisit(mine);
   // An earlier run, or anyone sharing the IP, may have used the count up already.
   // Then a block says nothing about the article itself.
-  const spent = paywalled.filter(a => a.blockedWhen === 'always' && SPENT.test(a.promptText ?? '') && !a.visits.some(v => v.order < lastFree));
+  const spent = paywalled.filter(a => isSpent(a) && !a.visits.some(v => v.order < lastFree));
   const always = paywalled.filter(a => a.blockedWhen === 'always' && !spent.length && (!counted || a.visits.some(v => v.outcome === 'blocked' && v.order < lastFree)));
   const notes: string[] = [];
   const triggers: GenreFinding['triggers'] = [];
@@ -29,25 +27,31 @@ export function judgeGenre(genre: Genre, all: ArticleFinding[]): GenreFinding {
     triggers.push({ kind: every ? 'every-article' : 'selected-articles', detail: `${always.length} of ${firstTime.length} blocked on the first visit${!every && matches ? '; exactly the ones declared as paid' : ''}` });
   }
   const seq = mine.flatMap(a => a.visits.filter(v => v.condition === 'sequence' && v.outcome !== 'unusable').map(v => ({ a, v }))).sort((x, y) => x.v.position - y.v.position);
-  const hit = seq.find(({ a, v }) => v.outcome === 'blocked' && (counted || a.blockedWhen !== 'always'));
-  const readTo = Math.max(0, ...seq.filter(s => s.v.outcome === 'readable' && (!hit || s.v.position < hit.v.position)).map(s => s.v.position));
-  const allowance: GenreFinding['allowance'] = { free: null, atLeast: readTo, countedBy: null };
+  const hit = seq.find(({ a, v }) => v.outcome === 'blocked' && (counted || a.blockedWhen === 'after-allowance' || a.blockedWhen === null));
+  // Articles read, not opened: one that was blocked for its own sake, or failed to load, wasn't read.
+  const readTo = seq.filter(s => s.v.outcome === 'readable' && (!hit || s.v.position < hit.v.position)).length;
+  // Pages that failed after the last good one may be an Allowance the Publication enforces some other way.
+  const lost = mine.flatMap(a => a.visits).filter(v => v.condition === 'sequence' && v.outcome === 'unusable' && v.reason !== NOT_ARTICLE && v.position > Math.max(0, ...seq.map(s => s.v.position))).length;
+  const allowance: GenreFinding['allowance'] = { free: null, atLeast: readTo, atMost: null, countedBy: null };
   if (hit) {
     const control = hit.a.visits.filter(v => v.condition === 'fresh' && v.order > hit.v.order && v.outcome !== 'unusable');
     // Some Paywalls appear once and then let the reader go on.
     const again = seq.filter(s => s.v.outcome === 'readable' && s.v.position > hit.v.position).length;
-    allowance.free = again ? null : hit.v.position - 1;
+    // An article that may have been only a teaser may not have counted.
+    const unclear = seq.filter(s => s.v.outcome === 'unclear' && s.v.position < hit.v.position).length;
+    if (!again && unclear) allowance.atMost = readTo + unclear;
+    else if (!again) allowance.free = readTo;
     allowance.countedBy = !control.length ? null : control.some(v => v.outcome === 'readable') ? 'browser' : 'server';
     triggers.push({ kind: 'allowance', detail: `blocked ${again ? 'at' : 'from'} article ${hit.v.position}${again ? `, but ${again} later one(s) in the same session were readable` : ''}${allowance.countedBy === 'browser' ? '; a new session reads it again' : ''}` });
   }
   if (spent.length) {
     triggers.push({ kind: 'allowance', detail: 'the prompt says it was already used up on the first visit' });
-    Object.assign(allowance, { free: null, countedBy: 'server' });
+    Object.assign(allowance, { free: null, atMost: null, countedBy: 'server' });
     notes.push('the Allowance seems used up for this IP, so its size is unknown: run again from another network or on another day');
   }
   if (counted) {
     notes.push('an article readable earlier became blocked in new sessions too: the count is kept by the server, probably per IP');
-    Object.assign(allowance, { free: null, countedBy: 'server' });
+    Object.assign(allowance, { free: null, atMost: null, countedBy: 'server' });
     if (!hit) triggers.push({ kind: 'allowance', detail: 'counted across sessions' });
   }
   const varies = mine.filter(a => a.blockedWhen === 'varies').length;
@@ -63,9 +67,10 @@ export function judgeGenre(genre: Genre, all: ArticleFinding[]): GenreFinding {
   // larger than the articles opened in a row.
   const hinted = paywall === 'no' && mine.some(a => a.vendors.length > 0 || a.declaredFree === false);
   if (hinted) notes.push(`nothing was blocked, but the pages load a Paywall vendor or declare articles as paid: an Allowance larger than the ${allowance.atLeast} article(s) read in a row is possible`);
+  if (lost) notes.push(`the last ${lost} page(s) opened in a row gave no article, so an Allowance can't be ruled out`);
   const inferred = paywalled.filter(a => a.inferred).length;
   if (inferred) notes.push(`${inferred} article(s) judged from a very short text, declared as paid and followed by a prompt`);
-  const confidence = judged.length >= 3 && settled >= 0.75 && !varies && !spent.length && !hinted && !inferred && (paywall === 'no' || prompted >= paywalled.length / 2) ? 'high' : judged.length >= 2 && settled >= 0.5 ? 'medium' : 'low';
+  const confidence = judged.length >= 3 && settled >= 0.75 && !varies && !spent.length && !hinted && !inferred && !lost && (paywall === 'no' || prompted >= paywalled.length / 2) ? 'high' : judged.length >= 2 && settled >= 0.5 ? 'medium' : 'low';
   return {
     genre, articles: mine.length, mix, paywall, kind: !paywalled.length ? null : soft === paywalled.length ? 'soft' : soft === 0 ? 'hard' : 'mixed',
     triggers, allowance, moments: [...new Set(paywalled.map(a => a.moment).filter(m => m !== null))],

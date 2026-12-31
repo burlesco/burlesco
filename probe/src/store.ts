@@ -11,8 +11,8 @@ export function saveVisit(dir: string, v: Visit) {
 export const loadVisits = (dir: string): Visit[] => readdirSync(dir).filter(f => f.endsWith('.json.gz')).sort()
   .map(f => JSON.parse(gunzipSync(readFileSync(join(dir, f))).toString()) as Visit);
 
-/** How a run was made. The address matters because some Publications count articles per IP. */
-export type Run = { startedAt: string; address: string | null; articles: number; sequence: number };
+/** How a run was made, and which Publications' homepages redirected to another host. The address matters because some Publications count articles per IP. */
+export type Run = { startedAt: string; address: string | null; articles: number; sequence: number; movedTo: Record<string, string> };
 export const saveRun = (dir: string, run: Run) => writeFileSync(join(dir, 'run.json'), JSON.stringify(run, null, 2));
 /** Runs made before run.json existed have none. */
 export const loadRun = (dir: string): Partial<Run> => existsSync(join(dir, 'run.json')) ? JSON.parse(readFileSync(join(dir, 'run.json'), 'utf8')) : {};

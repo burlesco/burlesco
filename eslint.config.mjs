@@ -1,4 +1,5 @@
-// One ESLint flat config for the whole repo (#416).
+// One ESLint flat config for the whole repo (#416), except probe/: it is
+// TypeScript, which ESLint can't read without more packages, so `tsc` checks it.
 import js from '@eslint/js';
 import globals from 'globals';
 
