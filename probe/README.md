@@ -38,13 +38,13 @@ To be surer of an answer, run the probe twice and compare. Whatever the two runs
 
 1. **Find articles** in the news sitemap, the feeds and the homepage, recent ones first, taking turns between sections.
 2. **Visit** each one as a first-time reader, in a new session. If none can be read, try as many again. Then one reader opens articles in a row, to find an Allowance.
-3. **Repeat**: every article is seen at least twice, and every block is repeated in a new session. That separates a paid article from a used-up Allowance, and catches Paywalls that come and go.
-4. **Open other articles** when nothing new opened after the first block. One that opens shows that the blocked ones are paid, and not that a count kept by the server ran out.
+3. **Open other articles** when nothing new opened after the first block. One that opens shows that the blocked ones are paid, and not that a count kept by the server ran out.
+4. **Repeat**: every article is seen at least twice, and every block is repeated in a new session. That separates a paid article from a used-up Allowance, and catches Paywalls that come and go.
 5. **Try the Releases** where the text never arrived, or may be only a teaser. The verdict is *hard* only when at least three of them gave a usable page and none had the text.
 
 A visit only records evidence: the HTML, page data, what was visible, prompts, screenshots. The judgement comes afterwards, by comparing the text a reader could see with the fullest copy of the same article that any visit received.
 
-A subscription prompt alone proves nothing, since open articles have them too. When a prompt follows text the reader can see in full, the probe needs to know whether that text is the whole article. It is when its length matches the one the page declares, or when it has 500 words or more. It is a teaser when the page declares a much longer text, unless it also declares the article as free, or when it has fewer than 100 words and is declared as paid. Unless the article is declared as paid and also declares a longer text, the report notes this and lowers its confidence. Otherwise the verdict is *inconclusive*, even if the same prompt also appears beside whole articles. The same goes for fewer than 500 words that are covered, clipped, blurred or faded: what is under the Paywall may be only a teaser.
+A subscription prompt alone proves nothing, since open articles have them too. When a prompt follows text the reader can see in full, the probe needs to know whether that text is the whole article. It is when its length is close to the one the page declares or, when none is declared, when it has 500 words or more. It is a teaser when it has fewer than 500 words and the page declares a much longer text, unless it also declares the article as free, or when it has fewer than 100 words and is declared as paid. Unless the article is declared as paid and also declares a longer text, the report notes this and lowers its confidence. Otherwise the verdict is *inconclusive*, even if the same prompt also appears beside whole articles. The same goes for fewer than 500 words that are covered, clipped, blurred or faded: what is under the Paywall may be only a teaser.
 
 When something else gets in the way (a Consent wall, a Bot wall, a page that isn't an article), the verdict is *inconclusive*, not a guess.
 
@@ -52,7 +52,7 @@ When something else gets in the way (a Consent wall, a Bot wall, a page that isn
 
 - An Allowance counted per IP address may already be used up when the run starts. If the prompt says so, the report does too; its size then needs another network or another day.
 - Where a new session is enough to read the text, the other Releases aren't tried, and the report says so.
-- An Allowance larger than `--sequence` isn't reached, and looks like no Paywall. Nor is one the server counts, when the whole run opens fewer articles than it allows. If the pages load a Paywall vendor or declare articles as paid, the report says so and lowers its confidence.
+- An Allowance larger than `--sequence` isn't reached, and looks like no Paywall. Nor is one the server counts, when the whole run opens fewer articles than it allows. If the pages load a Paywall script or declare articles as paid, the report says so and lowers its confidence.
 - *Every article* means every article visited, normally twice `--articles`. A Publication that leaves only a few open may look the same. With fewer than 8 blocked articles the confidence is never high.
 - Text that a script removed, leaving only a prompt that whole articles show too, is *inconclusive*: that prompt may be an ad.
 - *Hard* means that no Release tried here worked. An endpoint that serves the full text to a request the page never makes would go unnoticed.
@@ -63,7 +63,7 @@ When something else gets in the way (a Consent wall, a Bot wall, a page that isn
 
 ## When it gets a Publication wrong
 
-Add the situation to `test/site.ts` as a page with a known answer, see the test fail, then fix it. Situations that are hard to stage in a browser go in `test/judge.test.ts` as made-up visits.
+Add the situation to `test/publication.ts` as a page with a known answer, see the test fail, then fix it. Situations that are hard to stage in a browser go in `test/judge.test.ts` as made-up visits.
 
 - `src/discover.ts` finds articles and `src/genre.ts` tells news from opinion; `src/experiment.ts` decides which visits to make
 - `src/browser.ts` and `src/page.ts` make one visit

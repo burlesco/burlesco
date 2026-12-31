@@ -38,7 +38,7 @@ function write(dir: string, findings: PublicationFinding[]) {
   console.log('\n' + text + `\nSaved in ${dir}`);
 }
 
-/** Judges both runs with today's code, whatever judged them when they were made. */
+/** Judges a saved run with today's code, whatever judged it when it was made. */
 function judgeAgain(dir: string) {
   const names = readdirSync(dir).filter(n => existsSync(join(dir, n, 'visits')));
   if (!names.length) throw new Error(`${dir} holds no visits: give the folder of a whole run`);

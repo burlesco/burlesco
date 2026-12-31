@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { articleInData, readPage, runSet, wordCount } from '../src/text.ts';
-import { prose } from './site.ts';
+import { prose } from './publication.ts';
 
 const mine = prose('mine', 10);
 /** Words of the article found in a page that shows only its first paragraph. */

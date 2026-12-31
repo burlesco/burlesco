@@ -31,6 +31,10 @@ const count = (store: string) => store === 'cookie'
   ? `const n = +(/n=(\\d+)/.exec(document.cookie)?.[1] ?? 0) + 1; document.cookie = 'n=' + n + ';path=/';`
   : `const n = +(localStorage.n ?? 0) + 1; localStorage.n = n;`;
 
+/** A newsletter pop-up; its close button is an icon with no name. */
+const signUp = (close: string) => `<div id="nl" style="position:fixed;inset:0;background:#000c;z-index:9"><div style="background:#fff;margin:150px;padding:50px;position:relative">${close}<p>Cadastre-se na nossa newsletter e receba as principais notícias do dia no seu e-mail.</p><input type="email"><button>Quero receber</button></div></div>`;
+const ICON = `<button style="position:absolute;top:10px;right:10px;width:24px;height:24px" onclick="document.getElementById('nl').remove()"><svg width="16" height="16"><path d="M0 0L16 16"/></svg></button>`;
+
 export const CASES: Record<string, Case> = {
   open: id => ({ body: article(id) }),
   // Ads come and go while the page is being read.
@@ -45,6 +49,8 @@ export const CASES: Record<string, Case> = {
   // Declares every article as paid, and sells electronic signatures below them.
   'open-mislabelled': id => ({ body: `${article(id)}<section style="height:260px;padding:20px"><p>Assinatura digital: o que é e como fazer. Compare as melhores plataformas de assinatura eletrônica de 2026.</p></section><section style="height:260px;padding:20px"><p>Assine documentos pelo celular em segundos. Patrocinado por Assina Fácil</p></section>`, ld: { isAccessibleForFree: false } }),
   'open-newsletter': id => ({ body: `${article(id)}<div id="nl" style="position:fixed;inset:0;background:#000c"><div style="background:#fff;margin:150px;padding:50px"><p>Receba as notícias do dia na sua caixa de entrada, sem custo nenhum.</p><button aria-label="Fechar" onclick="document.getElementById('nl').remove()">×</button></div></div>` }),
+  'open-sign-up': id => ({ body: article(id) + signUp(ICON) }),
+  'open-expander-english': id => ({ body: `${article(id).replace('id="text"', 'id="text" style="max-height:300px;overflow:hidden"')}<button style="width:640px;height:60px" onclick="document.getElementById('text').style.maxHeight='none';this.remove()">Continue reading the full story</button>` }),
   'open-consent': id => ({ body: `${article(id)}<div id="ck" style="position:fixed;inset:0;background:#fff;padding:150px"><p>Usamos cookies para melhorar a sua experiência. Leia a política de privacidade.</p><button onclick="document.getElementById('ck').remove()">Aceitar todos</button></div>` }),
   'open-expander': id => ({ body: `${article(id).replace('id="text"', 'id="text" style="max-height:300px;overflow:hidden"')}<button onclick="document.getElementById('text').style.maxHeight='none';this.remove()">Leia mais</button>` }),
   'open-promos': id => ({ body: article(id) + promo(1) + inShadow(promo(2)) }),
@@ -54,6 +60,7 @@ export const CASES: Record<string, Case> = {
   // Nothing can be concluded from these.
   'brief-offer': id => ({ body: article(id, ps(id, 3)) + INLINE }),
   'teaser-long': id => ({ body: article(id, ps(id, 6)) + INLINE }),
+  'stuck-sign-up': id => ({ body: article(id) + signUp('') }),
   'stuck-consent': id => ({ body: `${article(id)}<div style="position:fixed;inset:0;background:#fff;padding:150px"><p>Usamos cookies e dados pessoais. Configure a sua privacidade para seguir.</p><button>Gerenciar opções</button></div>` }),
   bot: () => ({ status: 403, body: '<title>Just a moment...</title><p>Verify you are human</p>' }),
   // A brief that is complete, over the same offer every article ends with.

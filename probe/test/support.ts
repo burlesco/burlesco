@@ -4,7 +4,7 @@ import { describe, test } from 'node:test';
 import { analyse } from '../src/analyse.ts';
 import { Prober } from '../src/browser.ts';
 import { investigate } from '../src/experiment.ts';
-import { serve } from './site.ts';
+import { serve } from './publication.ts';
 
 /** Each file runs this many browsers at once. */
 export const together = { concurrency: 2, timeout: 600_000 };

@@ -2,7 +2,7 @@
 // they come from its address or from its metadata.
 import type { Genre } from './types.ts';
 
-const OPINION = String.raw`(?:opini[aã]o|opini[oó]n|opinion|opini[ea]|colun(?:as?|istas?)|column(?:as?|istas?)|editoria(?:l|is)\b|blogs?\b|cr[oô]nicas?\b|ponto[- ]de[- ]vista)`;
+const OPINION = String.raw`(?:opini[aã]o|opini[oó]n|opinion|opini[ea]|colun(?:as?(?! vertebral)|istas?)|column(?:as?|istas?|ists?)|editoria(?:l|is)\b|blogs?\b|(?<!doen[çc]as.)cr[oô]nicas\b|ponto[- ]de[- ]vista)`;
 const SECTION = new RegExp(`^${OPINION}(?:-[\\w-]+)?$`, 'i');
 const NAMED = new RegExp(`(?<!\\p{L})${OPINION}`, 'iu');
 

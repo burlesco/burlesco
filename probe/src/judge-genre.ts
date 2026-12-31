@@ -1,5 +1,5 @@
 // What the articles of one Genre say together: is there a Paywall, and what triggers it?
-import { isFirstVisit, lastFreeVisit, mayBeCounted, ranOut, type ArticleFinding, type GenreFinding } from './findings.ts';
+import { isFirstVisit, isReader, lastFreeVisit, mayBeCounted, ranOut, type ArticleFinding, type GenreFinding } from './findings.ts';
 import { GENRES, type Genre } from './types.ts';
 
 /** Blocked articles needed, with none open, to be sure that every article is paid. */
@@ -87,17 +87,21 @@ export function judgeGenre(genre: Genre, all: ArticleFinding[]): GenreFinding {
   const paywall = paywalled.length ? 'yes' : enough && !withheld ? 'no' : 'unknown';
   const suspects = unsettled.filter(a => a.visits.some(v => v.prompt || v.outcome === 'unclear')).length;
   if (paywall === 'no' && suspects) doubt(`${suspects} of the inconclusive article(s) show a prompt or may be cut short, so a few paid articles are possible`);
+  const cut = all.filter(a => a.verdict === 'open' && a.visits.some(v => isReader(v) && v.problem === 'unexplained')).length;
+  if (paywall === 'no' && cut) doubt(`${cut} open article(s) had text missing in some visits, with no prompt to explain it`);
   const prompted = paywalled.filter(a => a.promptText).length;
   // Nothing blocked, yet something says a Paywall exists: the Allowance may be
   // larger than the articles opened in a row.
   const hinted = paywall === 'no' && mine.some(a => a.vendors.length > 0 || a.declaredFree === false);
-  if (hinted) doubt(`nothing was blocked, but the pages load a Paywall vendor or declare articles as paid: an Allowance larger than the ${allowance.atLeast} article(s) read in a row is possible`);
+  if (hinted) doubt(`nothing was blocked, but the pages load a Paywall script or declare articles as paid: an Allowance larger than the ${allowance.atLeast} article(s) read in a row is possible`);
   // One count can cover both Genres, and this one may have been read before it ran out.
   const other = GENRES.find(g => g !== genre)!;
   const shared = paywall === 'no' && (mayBeCounted(other, all) || all.some(a => a.genre === other && (a.serverCounts || ranOut(a, all))));
   if (shared) doubt('nothing was blocked, but the other Genre may have an Allowance counted by the server, which could cover this one too');
   if (lost) doubt(`the last ${lost} page(s) opened in a row gave no article, so an Allowance can't be ruled out`);
   if (uncertain) doubt(`no new article opened after ${every ? 'some' : 'the first'} of these blocks: either these articles are paid, or an Allowance counted by the server ran out`);
+  const silent = paywalled.filter(a => a.asks === null).length;
+  if (silent > paywalled.length / 2) doubt(`${silent} of the blocked article(s) asked for no payment or registration, so something else may hide the text`);
   const inferred = paywalled.filter(a => a.inferred).length;
   if (inferred) doubt(`${inferred} article(s) judged only by how short the text is`);
   const confidence = enough && !doubted && paywall !== 'unknown' && (paywall === 'no' || prompted >= paywalled.length / 2) ? 'high' : judged.length >= 2 && settled >= 0.5 ? 'medium' : 'low';

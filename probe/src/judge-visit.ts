@@ -1,7 +1,7 @@
 // What one visit showed: could the reader see the article, and if not, why?
 import { drawnOver, isReader, type Problem, type VisitFinding } from './findings.ts';
 import { movedHost } from './hosts.ts';
-import { HELD, PROMPT, REGISTER } from './page.ts';
+import { BARRIER, HELD, PAY, PROMPT, REGISTER } from './page.ts';
 import { declaredFree, isLong, isShort, isWhole, type Read, type Reference } from './reference.ts';
 import { runs, runSet, share, tokens } from './text.ts';
 import { HIDDEN_STATES, type BlockState, type Moment, type Prompt, type Visit } from './types.ts';
@@ -41,17 +41,23 @@ export function unusable(v: Visit): Failure | null {
 }
 
 const ASKING = new RegExp(PROMPT, 'i');
+const NEWSLETTER = /newsletter|bolet[ií][mn]\b/i;
+/** Asks for an address to send news to, not for the price of reading on. */
+const offersNewsletter = (p: Prompt) => NEWSLETTER.test(p.text) && !new RegExp(`${BARRIER}|${PAY}|R\\$`, 'i').test(p.text.replace(/(?:assin|subscri|suscr)\S* .{0,20}?(?:newsletter|bolet[ií][mn])/gi, ''));
+/** Says that reading on has a price, which an ad for a subscription doesn't. */
+const isBarrier = (p: Prompt) => new RegExp(BARRIER, 'i').test(p.text);
 /** A sponsored link isn't a prompt, even one that sells electronic signatures ("assinatura digital"). */
-const isAd = (p: Prompt) => (!p.overlay && /\bpatrocinad[oa]\b|\bsponsored\b/i.test(p.text)) || (p.text.length < 600 && !ASKING.test(p.text));
+const isAd = (p: Prompt) => (!p.overlay && /\bpatrocinad[oa]\b|\bsponsored\b/i.test(p.text)) || offersNewsletter(p) || (p.text.length < 600 && !ASKING.test(p.text));
 /** A consent dialog that sells a subscription to those who refuse is still a Consent wall. */
 const wantsConsent = (p: Prompt) => p.overlay && /\bcookies?\b|rastread|traceurs|trackers/i.test(p.text)
   && /aceit|acept|accept|agree|concord|consent|akzept|einwillig|zgadza|akcept/i.test(p.text) && !new RegExp(`${HELD}|${REGISTER}`, 'i').test(p.text);
 const signature = (p: Prompt) => tokens(p.text).slice(0, 12).join(' ');
 
-function momentOf(v: Visit, arrived: boolean): { moment: Moment; delayMs: number | null } {
+function momentOf(v: Visit, arrived: boolean, prompt: Prompt | null): { moment: Moment; delayMs: number | null } {
   if (!arrived) return { moment: 'server', delayMs: null };
   const most = Math.max(0, ...v.samples.map(s => s.words));
-  const off = (s: Visit['samples'][number]) => s.overlay || (v.scrollLocked && s.lock) || s.words < most * 0.6;
+  // Where the Paywall stands in the page, an overlay is something else, such as an ad.
+  const off = (s: Visit['samples'][number]) => (s.overlay && prompt?.overlay !== false) || (v.scrollLocked && s.lock) || s.words < most * 0.6;
   let i = v.samples.length;
   while (i > 0 && off(v.samples[i - 1])) i--;
   const first = v.samples[i];
@@ -98,7 +104,7 @@ export function judgeVisit(r: Read, ref: Reference, promos: Set<string>): VisitF
   // whole articles doesn't explain missing text. But after text that may be a
   // teaser it leaves the doubt any other prompt would.
   const prompt = c.prompts.filter(p => !isAd(p) && !wantsConsent(p) && !(cutOff && promos.has(signature(p))) && (p.overlay || (p.y >= from - 200 && p.y <= ends + 1500)))
-    .sort((a, b) => Number(b.overlay) - Number(a.overlay) || b.area - a.area)[0] ?? null;
+    .sort((a, b) => Number(isBarrier(b)) - Number(isBarrier(a)) || Number(b.overlay) - Number(a.overlay) || b.area - a.area)[0] ?? null;
   const out: VisitFinding = { ...base, readable, inDocument, inData, inHtml, states, prompt };
 
   const paid = declaredFree(r) === false;
@@ -109,7 +115,7 @@ export function judgeVisit(r: Read, ref: Reference, promos: Set<string>): VisitF
     // An ad that won't close covers the text too, so that alone shows no Paywall.
     const tampered = (states.clipped ?? 0) + (states.blurred ?? 0) + (states.faded ?? 0) > DRAWN_OVER;
     if (!prompt && !tampered && !paid && !v.scrollLocked) return { ...out, problem: 'unexplained', reason: 'text missing, but nothing asks for payment' };
-    return { ...out, ...momentOf(v, inDocument >= DELIVERED || inData >= DELIVERED || (states.absent ?? 0) < 0.3), outcome: 'blocked', cause: 'withheld', reason: prompt ? 'text withheld and a prompt shown' : 'text withheld' };
+    return { ...out, ...momentOf(v, inDocument >= DELIVERED || inData >= DELIVERED || (states.absent ?? 0) < 0.3, prompt), outcome: 'blocked', cause: 'withheld', reason: prompt ? 'text withheld and a prompt shown' : 'text withheld' };
   }
   // All the known text is there. Only its length can say whether that is all of
   // it: a prompt can follow a teaser or a whole article alike.

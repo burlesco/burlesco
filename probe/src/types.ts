@@ -42,7 +42,7 @@ export type Visit = {
   id: string; url: string; genre: Genre; condition: Condition;
   /** 1-based place in the shared context; 1 for a fresh visit. */
   position: number;
-  /** Order of this visit in the whole run, to spot an Allowance counted per IP. */
+  /** Order of this visit among all those to its Publication, to spot an Allowance counted per IP. */
   order: number;
   at: string; ms: number;
   error: string | null; status: number | null; finalUrl: string;

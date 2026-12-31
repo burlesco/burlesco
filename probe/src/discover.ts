@@ -26,6 +26,7 @@ export function looksLikeArticle(url: string): boolean {
 }
 
 const decode = (s: string) => s.replace(/<!\[CDATA\[|\]\]>/g, '').replace(/&amp;/g, '&').trim();
+const linksIn = (html: string) => [...html.matchAll(/href=["']([^"'#]+)["']/g)].map(m => decode(m[1]));
 const tag = (xml: string, name: string) => { const m = xml.match(new RegExp(`<${name}[^>]*>([\\s\\S]*?)</${name}>`)); return m ? decode(m[1]) : null; };
 
 const within = (host: string, domain: string) => host === domain || host.endsWith('.' + domain);
@@ -89,7 +90,7 @@ export async function discover(home: string, want: number, get: Fetch = httpGet,
         for (const x of items) add(tag(x, 'link') || (x.match(/<link[^>]+href=["']([^"']+)/)?.[1] ?? null), tag(x, 'pubDate') ?? tag(x, 'published'));
         if (items.length) trail.push(`feed ${f}: ${items.length}`);
       }
-      const links = [...page.text.matchAll(/href=["']([^"'#]+)["']/g)].map(m => decode(m[1]));
+      const links = linksIn(page.text);
       const before = found.size;
       for (const l of links) add(l, null);
       trail.push(`homepage: ${found.size - before} more`);
@@ -97,7 +98,7 @@ export async function discover(home: string, want: number, get: Fetch = httpGet,
       if (have('opinion') < want) {
         const section = links.map(l => { try { return new URL(l, home); } catch { return null; } }).find(u => u && within(u.hostname, own) && isOpinionSection(u.href));
         const r = section ? await get(section.href) : null;
-        if (r && section) { const n = found.size; for (const m of r.text.matchAll(/href=["']([^"'#]+)["']/g)) add(decode(m[1]), null); trail.push(`section ${section.pathname}: ${found.size - n} more`); }
+        if (r && section) { const n = found.size; for (const l of linksIn(r.text)) add(l, null); trail.push(`section ${section.pathname}: ${found.size - n} more`); }
       }
     }
   }

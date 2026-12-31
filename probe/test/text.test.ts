@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { articleInData, readPage, runs, runSet, share, wordCount } from '../src/text.ts';
-import { prose } from './site.ts';
+import { prose } from './publication.ts';
 
 test('share does not depend on how paragraphs are split', () => {
   const [a, b] = prose('x', 2);

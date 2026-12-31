@@ -18,5 +18,10 @@ export const VENDORS: { name: string; request: RegExp; html?: RegExp }[] = [
 export const PAYWALL_REQUEST = new RegExp(
   [...VENDORS.map(v => v.request.source), String.raw`pay-?wall|sign-?wall|reg-?wall|subscri(?:ber|ption)s?[-_/.]|/meter(?:ing)?[-_/.]`].join('|'), 'i');
 
-export const vendorsOf = (requests: string[], html: string): string[] =>
-  VENDORS.filter(v => requests.some(r => v.request.test(r)) || v.html?.test(html)).map(v => v.name);
+/** A Paywall script nobody above makes, judged by its address without the query, which may only quote another. */
+const OWN = /pay-?wall|sign-?wall|reg-?wall|\/meter(?:ing)?[-_/.]/i;
+
+export const vendorsOf = (requests: string[], html: string): string[] => {
+  const known = VENDORS.filter(v => requests.some(r => v.request.test(r)) || v.html?.test(html)).map(v => v.name);
+  return known.length || !requests.some(r => OWN.test(r.split('?')[0])) ? known : ['unknown (its own script)'];
+};

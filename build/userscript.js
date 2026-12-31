@@ -82,8 +82,8 @@ function webRequest(publications) {
 
 // The GM_ APIs that privileged code calls, so each one is granted.
 function usedGrants(publications) {
-  const names = publications.flatMap(s =>
-    [...s.techniques.privilegedStart, ...s.techniques.privilegedIdle]
+  const names = publications.flatMap(p =>
+    [...p.techniques.privilegedStart, ...p.techniques.privilegedIdle]
       .flatMap(fn => fn.toString().match(/\bGM_\w+/g) ?? []));
   return unique(names).filter(name => name !== 'GM_webRequest').sort();
 }

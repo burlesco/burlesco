@@ -39,8 +39,8 @@ test('sections, stories and galleries are not articles', () => {
   for (const path of ['colunas/fulano/2026/10/texto.shtml', 'blog-do-fulano/um-dois-tres', 'opiniao-e-analise/artigos/um-dois-tres', 'columnistas/fulano/uno-dos-tres']) assert.equal(genreOf(`https://j.com/${path}`), 'opinion', path);
   for (const path of ['artigo/economia-cresce-de-novo', 'economia/colunas-de-som-ficam-mais-caras', 'cidade/blogs-ajudam-a-achar-emprego']) assert.equal(genreOf(`https://j.com/${path}`), 'news', path);
   assert.equal(genreOf('https://blogs.j.com/fulano/um-dois-tres'), 'opinion');
-  for (const name of ['Opinião', 'OpinionNewsArticle', 'Colunistas', 'Ponto de vista', 'Crônicas']) assert.ok(namesOpinion(name), name);
-  for (const name of ['Economia', 'NewsArticle', 'Editoria de Cidades']) assert.ok(!namesOpinion(name), name);
+  for (const name of ['Opinião', 'OpinionNewsArticle', 'Colunistas', 'Columnists', 'Ponto de vista', 'Crônicas']) assert.ok(namesOpinion(name), name);
+  for (const name of ['Economia', 'NewsArticle', 'Editoria de Cidades', 'Doenças crônicas', 'Coluna vertebral']) assert.ok(!namesOpinion(name), name);
 });
 
 test('a Publication whose homepage redirects is followed to its new address', async () => {

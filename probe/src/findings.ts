@@ -87,12 +87,12 @@ export const countedWith = (genre: Genre, all: ArticleFinding[]) => {
  * every article is paid; "all", to doubt that any is.
  */
 export function mayBeCounted(genre: Genre, all: ArticleFinding[], which: 'all' | 'some' = 'all'): boolean {
-  const scope = countedWith(genre, all), last = Math.max(lastNewRead(scope), lastNewUnclear(scope));
+  const scope = countedWith(genre, all), last = lastNewRead(scope) || lastNewUnclear(scope);
   const blocked = all.filter(a => a.genre === genre && a.blockedWhen === 'always' && !isSpent(a));
   const after = blocked.filter(a => isAfter(a, last)).length;
   return after > 0 && (which === 'some' || after === blocked.length) && (last > 0 || scope.some(a => a.serverCounts || isSpent(a)));
 }
-/** An article that opened but may be only a teaser may have counted too. */
+/** Where nothing was surely read, an article that opened but may be only a teaser may still have counted. */
 const lastNewUnclear = (articles: ArticleFinding[]) =>
   Math.max(0, ...articles.map(a => a.visits.filter(isReader).sort((x, y) => x.order - y.order).find(v => v.outcome !== 'unusable')).filter(v => v?.outcome === 'unclear').map(v => v!.order));
 const isAfter = (a: ArticleFinding, order: number) => a.visits.every(v => v.outcome !== 'blocked' || v.order > order);

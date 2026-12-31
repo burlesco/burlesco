@@ -9,6 +9,9 @@ export const HELD = String.raw`exclusiv[oa]s? para|dost[eę]p do|limite de (?:ma
 export const REGISTER = String.raw`cadastr|crie (?:a )?(?:sua )?conta|registe-se|registre-se|create (?:a |your )?(?:free )?account|register (?:to|for|now|free)|sign up to|reg[íi]strate|zarejestruj|cr[ée]ez (?:un|votre) compte|inscrivez-vous|registrieren|registrati\b`;
 export const LOGIN = String.raw`fa[çc]a (?:o )?(?:seu )?login|entre (?:com|na) sua conta|sign in to|log in to|inicia sesi[óo]n|zaloguj|anmelden|einloggen|connectez-vous|accedi\b`;
 
+/** Words that make the prompt the price of reading on, rather than an ad. */
+export const BARRIER = String.raw`${HELD}|(?:para|to|and|e) (?:continu|terminar|ler|leer|read|unlock|finish|desbloque|liberar)|continu(?:e|ar) (?:lendo|a ler|a leitura|leyendo)|(?:leia|libere|desbloque(?:ie|ar)) (?:o |a |este |esta |todo |todos )|^desbloquear`;
+
 /** Words that make a prompt, whatever it asks for. */
 export const PROMPT = [PAY, HELD, REGISTER, LOGIN].join('|');
 
@@ -219,6 +222,15 @@ export function dismissOverlay(): string | null {
     if (s.position !== 'fixed' && !(o.tagName === 'DIALOG' && (o as HTMLDialogElement).open)) continue;
     const r = o.getBoundingClientRect();
     if (r.width * r.height < 0.1 * innerWidth * innerHeight || s.visibility !== 'visible') continue;
+    /** An icon with no name, in a corner at the top of its dialog. */
+    const inCorner = (b: Element, at: DOMRect) => {
+      if (at.width > 64 || at.height > 64 || !b.querySelector('svg, img')) return false;
+      for (let e = b.parentElement; e; e = e === o ? null : e.parentElement) {
+        const d = e.getBoundingClientRect();
+        if (d.width >= 200 && d.height >= 100) return at.top - d.top < 60 && (d.right - at.right < 60 || at.left - d.left < 60);
+      }
+      return false;
+    };
     for (const b of within(o)) {
       if (!b.matches('button, a, [role=button], [aria-label], [class*=close i], [class*=fechar i]')) continue;
       const br = b.getBoundingClientRect();
@@ -227,7 +239,7 @@ export function dismissOverlay(): string | null {
       if (href && !/^(#|javascript:)/.test(href)) continue;
       const text = (b.innerText || '').trim();
       const attr = [b.getAttribute('aria-label'), b.getAttribute('title'), typeof b.className === 'string' ? b.className : '', b.id].join(' ');
-      if (close.test(text) || (text.length < 3 && closeAttr.test(attr))) { b.click(); return `close: ${text || attr.trim().slice(0, 40)}`; }
+      if (close.test(text) || (text.length < 3 && closeAttr.test(attr)) || (!text && b.matches('button, [role=button]') && !b.getAttribute('aria-label') && inCorner(b, br))) { b.click(); return `close: ${text || attr.trim().slice(0, 40) || 'icon'}`; }
     }
   }
   return null;
@@ -235,10 +247,12 @@ export function dismissOverlay(): string | null {
 
 /** Presses a free "read more" button, which clips text without being a Paywall. */
 export function expandArticle(prompt: string): string | null {
-  const more = /^(ler|leia|ver|mostrar|continuar|continue) (mais|lendo|a ler|lendo a mat[ée]ria|mat[ée]ria completa|tudo)$|^(read|show|see) (more|full (article|story))$|^(leer|ver|seguir) (m[áa]s|leyendo)$/i;
+  const more = /^(ler|leia|ver|mostrar|continuar|continue) (mais|lendo|a ler|lendo a mat[ée]ria|mat[ée]ria completa|tudo)$|^(read|show|see) (more|(the )?(full|whole) (article|story)|the rest)$|^(continue|keep) reading( the (full|whole|rest of the)( article| story)?)?$|^(leer|ver|seguir) (m[áa]s|leyendo)$/i;
   for (const b of document.querySelectorAll<HTMLElement>('button, [role=button], a[href^="#"], a:not([href])')) {
     const t = (b.innerText || '').trim();
-    if (!more.test(t) || b.offsetHeight === 0 || new RegExp(prompt, 'i').test(b.parentElement?.innerText.slice(0, 400) || '')) continue;
+    if (!more.test(t) || b.offsetHeight === 0) continue;
+    // Its own label may read like a prompt, so judge only what is around it.
+    if (new RegExp(prompt, 'i').test((b.parentElement?.innerText || '').replace(b.innerText, '').slice(0, 400))) continue;
     b.click();
     return `expand: ${t}`;
   }

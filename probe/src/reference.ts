@@ -1,6 +1,6 @@
 // The text each visit is measured against: the fullest copy of the article
 // that any visit received.
-import { articleInData, readPage, runs, tokens, wordCount, type PageFacts } from './text.ts';
+import { articleInData, readPage, runs, runSet, share, tokens, wordCount, type PageFacts } from './text.ts';
 import type { Condition, Visit } from './types.ts';
 
 /** `declared` is the length in words that the page's metadata gives. */
@@ -28,7 +28,7 @@ export const declaredFree = (r: Read): boolean | null => r.raw.free ?? r.rendere
 
 /** Far shorter than the length declared, so there is more somewhere. */
 export const isShort = ({ words, declared }: Reference) => declared !== null && declared > words * 1.5 + 50;
-/** No teaser is this long: this much visible text is the article. */
+/** No teaser is this long, so with no declared length this much visible text is the article. */
 const LONG = 500;
 /**
  * Whether the reference is known to be the whole article, by its length alone.
@@ -79,6 +79,11 @@ export function referenceFor(reads: Read[], common: Set<string>): Reference {
   const matching = declared ? all.filter(c => c.words > declared * 0.75 && c.words < declared * 1.3) : [];
   const pool = matching.length ? matching : all.filter(c => c.words >= longest * 0.7);
   const rank = (c: Copy) => SOURCES.indexOf(c.source);
-  const pick = pool.sort((a, b) => rank(a) - rank(b) || b.words - a.words)[0];
+  const best = (copies: Copy[]) => copies.sort((a, b) => rank(a) - rank(b) || b.words - a.words)[0];
+  let pick = best(pool);
+  // Some Publications declare the length of the teaser. A far longer copy that
+  // holds all of it, from a source with nothing but the article, is the whole text.
+  const longer = all.filter(c => c.source !== 'page' && isShort({ ...pick, from: null, declared: c.words }) && share(pick.paras, runSet(c.paras)) >= 0.9);
+  if (matching.length && longer.length) pick = longer.sort((a, b) => b.words - a.words)[0];
   return { paras: pick.paras, words: pick.words, from: `${pick.source} (${pick.condition})`, declared };
 }

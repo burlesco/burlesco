@@ -5,7 +5,7 @@ import { analyse } from '../src/analyse.ts';
 import type { Prober } from '../src/browser.ts';
 import { investigate } from '../src/experiment.ts';
 import { RELEASES, type BlockState, type Condition, type Genre, type Prompt, type Visit } from '../src/types.ts';
-import { prose } from './site.ts';
+import { prose } from './publication.ts';
 
 type Made = {
   /** Paragraphs in the document the server sent. */
@@ -313,4 +313,44 @@ test('a prompt right after a text a third shorter than declared leaves a doubt, 
 test('four blocked articles are not enough to be sure that every article is paid', () => {
   const [g] = judge(covered).genres;
   assert.deepEqual([g.triggers[0].kind, g.confidence], ['every-article', 'medium'], JSON.stringify(g));
+});
+
+test('an ad over the page is not taken for the Paywall that stands in it', () => {
+  const ad = { ...OFFER, text: 'Ano Novo: assine desde 29,90 por ano, com 50% de desconto', overlay: true, y: 900 };
+  const visits = [1, 2, 3, 4].flatMap(n => (['fresh', 'fresh', ...RELEASES] as const).map(condition => {
+    const v = visit(n, { ...covered(n), say: 'Assine o jornal para continuar a ler', condition });
+    v.capture!.prompts.unshift(ad);
+    v.samples = [{ t: 0, phase: 'load', words: 90, overlay: false, lock: false }, { t: 9000, phase: 'scroll', words: 90, overlay: true, lock: false }];
+    return v;
+  }));
+  const [g] = analyse('jornal', visits).genres;
+  assert.match(g.promptText ?? '', /para continuar a ler/);
+  assert.deepEqual(g.moments, ['load']);
+});
+
+test("a Paywall script of the Publication's own rules out a certain \"no\"", () => {
+  const confidence = (request: string) => analyse('jornal', [1, 2, 3, 4].flatMap(n => (['fresh', 'fresh'] as const).map(condition => ({ ...visit(n, { sent: text(n, 14), condition }), paywallRequests: [request] })))).genres[0].confidence;
+  assert.equal(confidence('https://jornal.com.br/paywall/wall.js'), 'medium');
+  // Only the address counts, not one it quotes.
+  assert.equal(confidence('https://ads.com/x?page=/como-funciona-o-paywall'), 'high');
+});
+
+test('a declared length that is only the teaser\'s does not hide the whole text', () => {
+  const f = analyse('jornal', [1, 2, 3, 4].flatMap(n => (['fresh', 'fresh', ...RELEASES] as const).map(condition => ({
+    ...visit(n, { sent: text(n, 3), prompt: true, ld: { wordCount: 135 }, condition }),
+    data: [{ url: 'https://jornal.com.br/api', text: JSON.stringify({ article: { headline: `Título ${n}`, components: text(n, 14).map(html => ({ type: 'text', html })) } }) }],
+  }))));
+  assert.deepEqual([f.paywall, f.genres[0].kind], ['yes', 'soft'], JSON.stringify(f.genres));
+});
+
+test('text missing later on, with nothing to explain it, rules out a certain "no"', async () => {
+  // The server counts views, and past four sends half the text without a word.
+  let views = 0;
+  const f = await plan(n => ({ sent: text(n, ++views > 4 ? 7 : 14) }));
+  assert.notEqual(f.genres[0].confidence, 'high', JSON.stringify(f.genres[0]));
+});
+
+test('a brief that opens after the count ran out does not prove that the blocked articles are paid', async () => {
+  const f = await plan((n, _genre, ip) => counts(12, ip, n) ? { sent: text(n, 14) } : n % 4 === 1 ? { sent: text(n, 3), prompt: true } : covered(n));
+  for (const g of f.genres) assert.ok(!(g.confidence === 'high' && g.triggers.some(t => t.kind === 'selected-articles')), JSON.stringify(g));
 });
