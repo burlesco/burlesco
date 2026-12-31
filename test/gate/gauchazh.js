@@ -14,6 +14,9 @@
 //   - background.js BLOCKLIST.gauchazh: scriptBlocking of the same signwall
 //   - content.js INJECTION.gauchazh (document_idle, injected <script>): the
 //     same code, with the same bug
+// Changed on purpose since the migration, on both Targets: the page already
+// holds the whole article, so the page code no longer rebuilds it. It only
+// undoes the CSS that hides it, which also fixes #428.
 export default {
   id: 'gauchazh',
   userscript: {
@@ -22,12 +25,10 @@ export default {
     ],
     connect: ['gauchazh.clicrbs.com.br', 'gauchazh.clicrbs.com.br.'],
     siteIdle: [[
-      '__ISOMORPHIC_DATA__',
-      'article_body_components',
-      "insertAdjacentHTML('afterend', content)",
-      'stopImmediatePropagation',
-      '.paid-content-template::before { display: none; }',
-      '.appendChild(script)',
+      '.m-paid-content.paid-content-apply .article-content > div',
+      'height: auto !important',
+      '.paid-content-template',
+      '.appendChild(style)',
     ]],
   },
   firefox: {
@@ -36,12 +37,10 @@ export default {
       types: ['script'],
     }],
     siteIdle: [[
-      '__ISOMORPHIC_DATA__',
-      'article_body_components',
-      "insertAdjacentHTML('afterend', content)",
-      'stopImmediatePropagation',
-      '.paid-content-template::before { display: none; }',
-      '.appendChild(script)',
+      '.m-paid-content.paid-content-apply .article-content > div',
+      'height: auto !important',
+      '.paid-content-template',
+      '.appendChild(style)',
     ]],
   },
 };
