@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { probe, together } from './support.ts';
 
 describe('inconclusive', together, () => {
-  for (const kind of ['stuck-consent', 'bot', 'brief']) {
+  for (const kind of ['stuck-consent', 'bot', 'brief', 'brief-unclear']) {
     test(kind, async () => {
       const news = await probe(kind);
       assert.equal(news.paywall, 'unknown', JSON.stringify(news));

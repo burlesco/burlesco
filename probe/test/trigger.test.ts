@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { probe, together } from './support.ts';
 
 describe('hard', together, () => {
-  for (const [kind, asks] of [['hard', 'subscription'], ['hard-register', 'registration']]) {
+  for (const [kind, asks] of [['hard', 'subscription'], ['hard-overlaid', 'subscription'], ['hard-register', 'registration']]) {
     test(kind, async () => {
       const news = await probe(kind);
       const all = JSON.stringify(news);

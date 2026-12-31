@@ -11,6 +11,7 @@ const cases: [string, Want][] = [
   ['scroll', { concealment: 'removal', moment: 'scroll' }],
   ['unrendered', { concealment: 'unrendered', moment: 'load' }],
   ['vendor', { concealment: 'removal', moment: 'load', release: 'block-vendor' }],
+  ['brief-overlaid', { concealment: 'removal', moment: 'load', release: 'block-vendor' }],
   ['referer', { concealment: null, moment: 'server', release: 'referer-google' }],
   ['googlebot', { concealment: null, moment: 'server', release: 'ua-googlebot' }],
 ];

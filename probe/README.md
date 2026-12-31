@@ -45,6 +45,7 @@ When something else gets in the way (a Consent wall, a Bot wall, a page that isn
 - An Allowance counted per IP address may already be used up when the run starts. If the prompt says so, the report does too; its size then needs another network or another day.
 - An Allowance larger than `--sequence` isn't reached, and looks like no Paywall. If the pages load a Paywall vendor or declare articles as paid, the report says so and lowers its confidence.
 - *Hard* means that no Release tried here worked. An endpoint that serves the full text to a request the page never makes would go unnoticed.
+- A teaser of 200 words or more, hidden by an overlay on a Publication that doesn't declare its articles' length, can be taken for the whole article, making a hard Paywall look soft.
 - Only full page loads are tested, not articles opened by clicking inside a single-page site.
 
 ## When it gets a site wrong

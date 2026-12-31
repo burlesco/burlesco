@@ -10,12 +10,15 @@ import { vendorsOf } from './vendors.ts';
 /** Readable means nearly all of the reference is in front of the reader. */
 const READABLE = 0.85;
 const DELIVERED = 0.8;
+/** Below this many words, the fullest copy may be only a teaser. */
+const BRIEF = 200;
 /** A prompt that says the Allowance is used up, e.g. "Você atingiu seu limite de matérias livres". */
 const SPENT = /(atingiu|alcançou|chegou ao|esgotou|excedeu)\b.{0,30}\blimite|limite de .{0,30}\b(atingido|esgotado)|(reached|used up|exceeded) (your|the) .{0,30}(limit|free articles)|(alcanzado|agotado|superado) .{0,20}límite/i;
 /** The last part of the article, where a Paywall that withholds text always bites. */
 const TAIL = 0.4;
 
 const PROMPTED = 'text withheld and a prompt shown', WITHHELD = 'text withheld';
+const TEASER = 'only a teaser arrived, followed by a prompt', SHORT = 'shorter than its declared length';
 /** A new session, whether or not more articles followed in it. */
 const isFirstVisit = (v: { condition: Condition; position: number }) => v.condition === 'fresh' || (v.condition === 'sequence' && v.position === 1);
 
@@ -183,8 +186,8 @@ function judgeVisit(r: Read, ref: string[], refWords: number, declared: number |
   }
   const declaredPaid = (r.raw.free ?? r.rendered.free) === false;
   const shortOfDeclared = declared !== null && declared > refWords * 1.5 + 50;
-  if (prompt && (declaredPaid || shortOfDeclared || refWords < 200)) return { ...out, moment: 'server', outcome: 'blocked', reason: 'only a teaser arrived, followed by a prompt' };
-  if (shortOfDeclared && declaredPaid) return { ...out, moment: 'server', outcome: 'blocked', reason: 'shorter than its declared length' };
+  if (prompt && (declaredPaid || shortOfDeclared || refWords < BRIEF)) return { ...out, moment: 'server', outcome: 'blocked', reason: TEASER };
+  if (shortOfDeclared && declaredPaid) return { ...out, moment: 'server', outcome: 'blocked', reason: SHORT };
   if (refWords < 60 || (refWords < 150 && !r.raw.articleLike && !r.rendered.articleLike)) return { ...out, outcome: 'unusable', reason: 'not an article' };
   return { ...out, outcome: 'readable', reason: 'all text readable' };
 }
@@ -234,12 +237,17 @@ function judgeArticle(reads: Read[], common: Set<string>, promos: Set<string>): 
   const concealed = byState.reduce((n, s) => n + firstBlocked.states[s]!, 0);
   const absent = firstBlocked.states.absent ?? 0;
   // Text that arrived in any visit, shown or not, was within a browser's reach.
-  const teaserOnly = blocked.every(v => v.reason !== PROMPTED && v.reason !== WITHHELD);
-  const arrived = !teaserOnly && words >= 60 && visits.some(v => v.outcome !== 'unusable' && Math.max(v.readable, v.inDocument, v.inData) >= DELIVERED);
+  // But a Paywall drawn over a teaser hides where the teaser stops. A brief text
+  // is the whole article only if its length says so, or some visit showed it
+  // with no prompt after it.
+  const isTeaser = (v: VisitFinding) => v.reason === TEASER || v.reason === SHORT;
+  const doubtful = words < BRIEF && !(declared && declared <= words * 1.5 + 50) && !visits.some(v => v.outcome === 'readable');
+  const teaserOnly = blocked.every(isTeaser) || (doubtful && visits.some(isTeaser));
+  const arrived = !teaserOnly && !doubtful && words >= 60 && visits.some(v => v.outcome !== 'unusable' && Math.max(v.readable, v.inDocument, v.inData) >= DELIVERED);
   if (!arrived) { /* nothing to conceal */ } else if (concealed >= 0.1 && concealed >= absent) { out.concealment = 'overlay'; out.concealedBy = [...byState]; }
   else if (firstBlocked.inDocument >= DELIVERED) out.concealment = 'removal';
   else if (firstBlocked.inData >= DELIVERED) out.concealment = 'unrendered';
-  out.moment = firstBlocked.moment; out.delayMs = firstBlocked.delayMs;
+  out.moment = teaserOnly ? 'server' : firstBlocked.moment; out.delayMs = teaserOnly ? null : firstBlocked.delayMs;
   out.asks = asksOf([firstBlocked.prompt?.text, ...firstBlockedRead.visit.capture!.overlays.map(o => o.text)].filter((t): t is string => !!t));
   out.promptText = firstBlocked.prompt?.text.slice(0, 200) ?? null;
 
@@ -256,8 +264,9 @@ function judgeArticle(reads: Read[], common: Set<string>, promos: Set<string>): 
   if (out.blockedWhen === 'varies') { out.why.push(`blocked in ${freshBlocked.length} of ${fresh.length} first visits`); out.needsReleases = tried === 0; }
   if (arrived) out.verdict = 'soft';
   else if (out.declaredFree === true && tried) out.why.push('declared as free and too short to tell a teaser from a whole article');
+  else if (doubtful && !teaserOnly && tried) out.why.push('too short to tell a teaser from a whole article');
   else if (tried >= 3) { out.verdict = 'hard'; out.why.push(`no text after ${tried} Releases`); }
-  else { out.why.push('text never arrived, Releases not tried yet'); out.needsReleases = true; }
+  else { out.why.push(`${doubtful && !teaserOnly ? 'too short to tell a teaser from a whole article' : 'text never arrived'}, Releases not tried yet`); out.needsReleases = true; }
   if (firstBlocked.reason) out.why.push(firstBlocked.reason);
   return out;
 }

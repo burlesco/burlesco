@@ -73,6 +73,11 @@ export const CASES: Record<string, Case> = {
   'hard-register': id => ({ body: `${article(id, ps(id, 1))}<section style="padding:40px;height:260px"><h2>Cadastre-se grátis para continuar</h2><p>Crie sua conta gratuita e leia este conteúdo completo. Já tem cadastro? Faça login.</p></section>`, ld: { isAccessibleForFree: false } }),
   referer: (id, req) => /google/.test(req.headers.referer ?? '') ? { body: article(id) } : { body: article(id, ps(id, 1)) + INLINE, ld: { isAccessibleForFree: false } },
   googlebot: (id, req) => googlebot(req) ? { body: article(id) } : { body: article(id, ps(id, 1)) + INLINE, ld: { isAccessibleForFree: false } },
+  // Under the offer there is only a teaser: blocking the script shows where it stops.
+  'hard-overlaid': id => ({ body: `${article(id, ps(id, 2))}${INLINE}<script src="/static/paywall-modal.js"></script>`, ld: { isAccessibleForFree: false } }),
+  // The same script over a brief that is all there, and an offer nothing can lift off one.
+  'brief-overlaid': id => ({ body: `${article(id, ps(id, 3))}<script src="/static/paywall-modal.js"></script>` }),
+  'brief-unclear': id => ({ body: article(id, ps(id, 3)) + MODAL }),
   // Allowances of three articles, counted in different places.
   'meter-cookie': id => ({ body: `${article(id)}<script>${count('cookie')} if (n > 3) { ${removeText} }</script>` }),
   'meter-storage': id => ({ body: `${article(id)}<script>${count('storage')} if (n > 3) { ${removeText} }</script>` }),
@@ -90,6 +95,7 @@ export async function serve() {
   const server = createServer((req, res) => {
     const path = new URL(req.url!, 'http://x').pathname;
     if (path === '/static/paywall.js') { res.setHeader('content-type', 'text/javascript'); return void res.end(removeText); }
+    if (path === '/static/paywall-modal.js') { res.setHeader('content-type', 'text/javascript'); return void res.end(`document.querySelectorAll('#text p').forEach(p => p.remove()); document.body.insertAdjacentHTML('beforeend', ${JSON.stringify(MODAL)});`); }
     const [, kind, section, id] = path.split('/');
     const make = CASES[kind];
     if (!make || !id) { res.statusCode = 404; return void res.end('not found'); }
