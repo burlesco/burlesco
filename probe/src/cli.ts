@@ -39,7 +39,11 @@ function write(dir: string, findings: PublicationFinding[]) {
 }
 
 /** Judges both runs with today's code, whatever judged them when they were made. */
-const judgeAgain = (dir: string) => readdirSync(dir).filter(n => existsSync(join(dir, n, 'visits'))).map(n => analyse(n, loadVisits(join(dir, n, 'visits')), loadRun(dir).movedTo?.[n]));
+function judgeAgain(dir: string) {
+  const names = readdirSync(dir).filter(n => existsSync(join(dir, n, 'visits')));
+  if (!names.length) throw new Error(`${dir} holds no visits: give the folder of a whole run`);
+  return names.map(n => analyse(n, loadVisits(join(dir, n, 'visits')), loadRun(dir).movedTo?.[n]));
+}
 
 if (!positionals.length) {
   console.error(`Usage: npm run probe -- <homepage URL or name>...\nNames: ${Object.keys(known).join(', ')}`);

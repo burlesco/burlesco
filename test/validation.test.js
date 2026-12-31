@@ -5,7 +5,7 @@ import { build } from '../build/index.js';
 
 const rule = (extra = {}) => ({
   id: 'sample',
-  name: 'Sample Site',
+  name: 'Sample Publication',
   matches: ['*://*.sample.com/*'],
   ...extra,
 });

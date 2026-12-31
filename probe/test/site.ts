@@ -23,7 +23,7 @@ const inShadow = (html: string) => `<div id="host"></div><script>document.getEle
 const INLINE = `<section class="offer" style="padding:40px;height:260px;background:#eee">${OFFER}</section>`;
 const cookie = (req: IncomingMessage) => req.headers.cookie ?? '';
 const googlebot = (req: IncomingMessage) => /googlebot/i.test(req.headers['user-agent'] ?? '');
-/** What `meter-ip` has served, whoever asked. */
+/** What `allowance-ip` has served, whoever asked. */
 let serverCount = 0;
 
 const removeText = `document.querySelectorAll('#text p').forEach((p, i) => { if (i > 0) p.remove(); }); document.querySelector('#text').insertAdjacentHTML('afterend', ${JSON.stringify(INLINE)});`;
@@ -88,14 +88,14 @@ export const CASES: Record<string, Case> = {
   'teaser-unmarked': id => ({ body: `${article(id, ps(id, 3))}<script src="/static/paywall-modal.js"></script>`, ld: { isAccessibleForFree: false } }),
   'brief-unclear': id => ({ body: article(id, ps(id, 3)) + MODAL }),
   // Allowances of three articles, counted in different places.
-  'meter-cookie': id => ({ body: `${article(id)}<script>${count('cookie')} if (n > 3) { ${removeText} }</script>` }),
-  'meter-storage': id => ({ body: `${article(id)}<script>${count('storage')} if (n > 3) { ${removeText} }</script>` }),
+  'allowance-cookie': id => ({ body: `${article(id)}<script>${count('cookie')} if (n > 3) { ${removeText} }</script>` }),
+  'allowance-storage': id => ({ body: `${article(id)}<script>${count('storage')} if (n > 3) { ${removeText} }</script>` }),
   // Interrupts the third article only.
-  'meter-once': id => ({ body: `${article(id)}<script>${count('cookie')} if (n === 3) { ${removeText} }</script>` }),
-  'meter-server': (id, req) => { const n = +(/s=(\d+)/.exec(cookie(req))?.[1] ?? 0) + 1; return n > 3 ? { body: article(id, ps(id, 1)) + INLINE, head: `<script>document.cookie='s=${n};path=/'</script>` } : { body: article(id), head: `<script>document.cookie='s=${n};path=/'</script>` }; },
-  'meter-ip': id => ++serverCount > 6 ? { body: article(id, ps(id, 1)) + INLINE } : { body: article(id) },
+  'allowance-once': id => ({ body: `${article(id)}<script>${count('cookie')} if (n === 3) { ${removeText} }</script>` }),
+  'allowance-server': (id, req) => { const n = +(/s=(\d+)/.exec(cookie(req))?.[1] ?? 0) + 1; return n > 3 ? { body: article(id, ps(id, 1)) + INLINE, head: `<script>document.cookie='s=${n};path=/'</script>` } : { body: article(id), head: `<script>document.cookie='s=${n};path=/'</script>` }; },
+  'allowance-ip': id => ++serverCount > 6 ? { body: article(id, ps(id, 1)) + INLINE } : { body: article(id) },
   // An earlier visitor from this address has already read them all.
-  'meter-spent': id => ({ body: article(id, ps(id).replace(/<p>/g, (m, at) => at ? '<p style="display:none">' : m)) + INLINE.replace('Continue lendo esta matéria', 'Você atingiu seu limite de matérias livres') }),
+  'allowance-spent': id => ({ body: article(id, ps(id).replace(/<p>/g, (m, at) => at ? '<p style="display:none">' : m)) + INLINE.replace('Continue lendo esta matéria', 'Você atingiu seu limite de matérias livres') }),
   // Only some articles are paid, and they say so.
   mixed: id => /[02468]$/.test(id) ? { body: `${article(id)}<script>${removeText}</script>`, ld: { isAccessibleForFree: false } } : { body: article(id), ld: { isAccessibleForFree: true } },
 };

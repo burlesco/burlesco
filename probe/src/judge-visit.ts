@@ -1,6 +1,6 @@
 // What one visit showed: could the reader see the article, and if not, why?
 import { drawnOver, isReader, type Problem, type VisitFinding } from './findings.ts';
-import { plainHost } from './hosts.ts';
+import { movedHost } from './hosts.ts';
 import { PROMPT } from './page.ts';
 import { declaredFree, isLong, isShort, isWhole, type Read, type Reference } from './reference.ts';
 import { runs, runSet, share, tokens } from './text.ts';
@@ -21,12 +21,8 @@ const TEASER = 100;
 const BOT = /just a moment|attention required|access denied|captcha|datadome|px-captcha|are you a (?:human|robot)|verify you are human|pardon our interruption|unusual traffic|acesso negado/i;
 const CONSENT = /cookie|consent|privacidad|privacy|lgpd|rgpd|gdpr|parceiros|dados pessoais|prywatno/i;
 
-
 /** The host a visit ended on, when that isn't the one asked for. */
-export const movedTo = (v: Visit) => {
-  if (!v.finalUrl || !/^https?:/.test(v.finalUrl)) return null;
-  return plainHost(v.finalUrl) !== plainHost(v.url) ? new URL(v.finalUrl).hostname : null;
-};
+export const movedTo = (v: Visit) => /^https?:/.test(v.finalUrl) ? movedHost(v.url, v.finalUrl) : null;
 
 type Failure = { problem: Problem; reason: string };
 

@@ -2,7 +2,7 @@
 // far decides what still needs answering.
 import { analyseArticles } from './analyse.ts';
 import type { Prober } from './browser.ts';
-import { isReader, isTurnedAway, type ArticleFinding } from './findings.ts';
+import { countedWith, isReader, isTurnedAway, mayBeCounted, type ArticleFinding } from './findings.ts';
 import { GENRES, RELEASES, type Condition, type Genre, type Visit } from './types.ts';
 
 export type Candidate = { url: string; genre: Genre };
@@ -58,13 +58,21 @@ export async function investigate(prober: Prober, candidates: Candidate[], plan:
       }
       await reader.close();
     }
-    // 3. See every article at least twice, and every block in two new sessions,
+    // 3. If no new article opened after the first block, open others: one that
+    // opens shows that the blocked ones are paid, not that a count ran out.
+    for (let extra = 0; extra < 3 && mayBeCounted(genre, analyseArticles(visits)); extra++) {
+      const scope = new Set(countedWith(genre, analyseArticles(visits)).map(a => a.genre));
+      const next = candidates.find(c => scope.has(c.genre) && !visits.some(v => v.url === c.url));
+      if (!next) break;
+      await fresh(next);
+    }
+    // 4. See every article at least twice, and every block in two new sessions,
     // to catch Paywalls that come and go.
     const mine = () => analyseArticles(visits).filter(a => pool.some(c => c.url === a.url));
     if (mine().some(a => a.serverCounts)) { log('the server counts articles across sessions; stopping here for this Genre'); continue; }
     const seen = (a: ArticleFinding) => a.visits.filter(v => v.outcome !== 'unusable' && (a.blockedWhen === 'always' ? v.condition === 'fresh' : isReader(v))).length;
     for (const a of mine().filter(a => seen(a) === 1)) await fresh({ url: a.url, genre });
-    // 4. Releases, wherever the text never arrived or may be only a teaser, plus one soft article for the record.
+    // 5. Releases, wherever the text never arrived or may be only a teaser, plus one soft article for the record.
     const all = mine();
     const sample = all.find(a => a.blockedWhen === 'always' && !a.needsReleases);
     for (const a of all.filter(a => a.needsReleases || a === sample)) {

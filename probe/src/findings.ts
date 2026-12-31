@@ -48,7 +48,7 @@ export type Confidence = 'high' | 'medium' | 'low';
 export type GenreFinding = {
   genre: Genre; articles: number; mix: Record<Verdict, number>;
   paywall: 'yes' | 'no' | 'unknown'; kind: 'soft' | 'hard' | 'mixed' | null;
-  triggers: { kind: 'every-article' | 'selected-articles' | 'allowance'; detail: string }[];
+  triggers: { kind: 'every-article' | 'selected-articles' | 'allowance' | 'inconclusive'; detail: string }[];
   /** `free` is null when the size isn't known exactly; then it lies between `atLeast` and `atMost`, if that is known. */
   allowance: { free: number | null; atLeast: number; atMost: number | null; countedBy: 'browser' | 'server' | null };
   moments: Moment[]; concealments: string[]; releases: { name: ReleaseName; worked: number; tried: number }[];
@@ -67,6 +67,28 @@ export const isFirstVisit = (v: { condition: Condition; position: number }) => v
 /** When a first-time reader last got through an article. */
 export const lastFreeVisit = (articles: ArticleFinding[]) =>
   Math.max(0, ...articles.flatMap(a => a.visits.filter(v => isFirstVisit(v) && v.outcome === 'readable').map(v => v.order)));
+
+/** When a reader last got through an article nobody had read before. */
+const lastNewRead = (articles: ArticleFinding[]) =>
+  Math.max(0, ...articles.map(a => a.visits.find(v => isReader(v) && v.outcome === 'readable')?.order ?? 0));
+/** Whose count could be blocking this Genre: its own, or the whole Publication's when nothing in the Genre was ever readable. */
+export const countedWith = (genre: Genre, all: ArticleFinding[]) => {
+  const mine = all.filter(a => a.genre === genre);
+  return lastNewRead(mine) ? mine : all;
+};
+/**
+ * Were all the blocks of a Genre met after the last new article that opened?
+ * Then a count kept by the server explains them as well as the articles
+ * themselves do, even if articles already counted still open.
+ */
+export function mayBeCounted(genre: Genre, all: ArticleFinding[]): boolean {
+  const scope = countedWith(genre, all), last = lastNewRead(scope);
+  const blocked = all.filter(a => a.genre === genre && a.blockedWhen === 'always' && !isSpent(a));
+  return blocked.length > 0 && (last > 0 || scope.some(a => a.serverCounts || isSpent(a))) && blocked.every(a => isAfter(a, last));
+}
+const isAfter = (a: ArticleFinding, order: number) => a.visits.every(v => v.outcome !== 'blocked' || v.order > order);
+/** The prompt says the Allowance is used up, and no new article opened since. */
+export const ranOut = (a: ArticleFinding, all: ArticleFinding[]) => isSpent(a) && isAfter(a, lastNewRead(all.filter(b => b.genre === a.genre)));
 
 /** A prompt that says the Allowance is used up, e.g. "Você atingiu seu limite de matérias livres". */
 const SPENT = /(atingiu|alcançou|chegou ao|esgotou|excedeu)\b.{0,30}\blimite|limite de .{0,30}\b(atingido|esgotado)|(reached|used up|exceeded) (your|the) .{0,30}(limit|free articles)|(alcanzado|agotado|superado) .{0,20}límite/i;

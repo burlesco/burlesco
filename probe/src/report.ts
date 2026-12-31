@@ -4,6 +4,7 @@ import { sizeOf, type GenreFinding, type PublicationFinding } from './findings.t
 const allowance = ({ allowance: a, triggers }: GenreFinding) =>
   a.countedBy === 'server' ? 'counted by the server, across sessions' : a.free !== null || a.atMost !== null ? sizeOf(a)
     : triggers.some(t => t.kind === 'allowance') ? 'varies'
+    : triggers.some(t => t.kind === 'inconclusive') ? 'unknown'
     : triggers.some(t => t.kind === 'every-article') ? 'none'
       : a.atLeast ? `none reached in ${a.atLeast} articles` : 'not measured';
 const list = (xs: string[]) => xs.length ? xs.join(', ') : '-';

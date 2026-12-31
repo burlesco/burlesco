@@ -1,7 +1,7 @@
 // What the visits to one article say together: its verdict, and how the Paywall works on it.
 import { drawnOver, isFirstVisit, isReader, isTurnedAway, type ArticleFinding, type VisitFinding } from './findings.ts';
 import { DELIVERED, DRAWN_OVER, judgeVisit, movedTo, TOO_SHORT, unusable } from './judge-visit.ts';
-import { REGISTER } from './page.ts';
+import { PAY, REGISTER } from './page.ts';
 import { declaredFree, isLong, isShort, isWhole, referenceFor, type Read, type Reference } from './reference.ts';
 import { HIDDEN_STATES, RELEASES, type Asks, type Genre } from './types.ts';
 import { vendorsOf } from './vendors.ts';
@@ -13,7 +13,7 @@ const UNCLEAR = 'nothing says whether the text is a teaser or the whole article'
 /** What the prompts want: money, an account, or either. */
 const asksOf = (texts: string[]): Asks | null => {
   const reg = texts.some(t => new RegExp(REGISTER, 'i').test(t) && /gr[áa]t|free|gratuit|cadastr|registe-se|registre-se|reg[íi]strate/i.test(t));
-  const pay = texts.some(t => /assin(e|ar|atura)|subscri|suscr|prenumer|subskryp|R\$|€|US\$|\/m[êe]s/i.test(t));
+  const pay = texts.some(t => new RegExp(`${PAY}|R\\$|€|US\\$|/m[êe]s`, 'i').test(t));
   return pay && reg ? 'either' : pay ? 'subscription' : reg ? 'registration' : null;
 };
 
@@ -67,9 +67,9 @@ export function judgeArticle(reads: Read[], common: Set<string>, promos: Set<str
     if (out.declaredFree === false) out.why.push('declared as paid, but readable');
     return out;
   }
-  // Readable in new sessions, then never again: the server is counting.
-  const turn = fresh.findIndex(v => v.outcome === 'blocked');
-  out.serverCounts = turn > 0 && fresh.slice(turn).every(v => v.outcome === 'blocked');
+  // Readable, then never again even in new sessions: the server is counting.
+  const turn = freshBlocked[0]?.order ?? 0;
+  out.serverCounts = used.some(v => v.outcome === 'readable' && v.order < turn) && fresh.every(v => v.order < turn || v.outcome === 'blocked');
   out.blockedWhen = !fresh.length ? null : freshBlocked.length === fresh.length ? 'always' : freshBlocked.length && !out.serverCounts ? 'varies' : 'after-allowance';
 
   const firstBlocked = blocked[0];

@@ -1,6 +1,6 @@
 // Finds recent articles from a homepage URL alone: news sitemap, then RSS,
 // then links on the homepage.
-import { plainHost } from './hosts.ts';
+import { movedHost, plainHost } from './hosts.ts';
 import type { Genre } from './types.ts';
 
 export type Found = { url: string; published: string | null; genre: Genre };
@@ -44,7 +44,7 @@ export async function discover(home: string, want: number, get: Fetch = httpGet,
   const trail: string[] = [];
   const page = await get(home);
   // A Publication that moved has its articles at the new address.
-  const movedTo = page && plainHost(page.url) !== plainHost(home) ? new URL(page.url).hostname : null;
+  const movedTo = page && movedHost(home, page.url);
   if (page) home = page.url;
   if (movedTo) trail.push(`moved to ${movedTo}`);
   const base = new URL(home);

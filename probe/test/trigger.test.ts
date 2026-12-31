@@ -18,7 +18,7 @@ describe('hard', together, () => {
 });
 
 describe('triggers', together, () => {
-  for (const kind of ['meter-cookie', 'meter-storage', 'meter-server']) {
+  for (const kind of ['allowance-cookie', 'allowance-storage', 'allowance-server']) {
     test(`${kind}: three free articles`, async () => {
       const news = await probe(kind);
       const all = JSON.stringify(news);
@@ -29,22 +29,22 @@ describe('triggers', together, () => {
       assert.ok(news.releases.find(r => r.name === 'clear-storage')?.worked, all);
     });
   }
-  test('meter-ip: a new session does not reset the count', async () => {
-    const news = await probe('meter-ip');
+  test('allowance-ip: a new session does not reset the count', async () => {
+    const news = await probe('allowance-ip');
     const all = JSON.stringify(news);
     assert.equal(news.paywall, 'yes', all);
     assert.equal(news.allowance.countedBy, 'server', all);
     assert.ok(!news.releases.some(r => r.name === 'clear-storage' && r.worked), all);
   });
-  test('meter-once: no size is claimed for an Allowance that lets the reader go on', async () => {
-    const news = await probe('meter-once');
+  test('allowance-once: no size is claimed for an Allowance that lets the reader go on', async () => {
+    const news = await probe('allowance-once');
     const all = JSON.stringify(news);
     assert.deepEqual(news.triggers.map(t => t.kind), ['allowance'], all);
     assert.equal(news.allowance.free, null, all);
     assert.match(news.triggers[0].detail, /^blocked at article 3, but/, all);
   });
-  test('meter-spent: an Allowance used up before the run is not "every article"', async () => {
-    const news = await probe('meter-spent');
+  test('allowance-spent: an Allowance used up before the run is not "every article"', async () => {
+    const news = await probe('allowance-spent');
     const all = JSON.stringify(news);
     assert.equal(news.kind, 'soft', all);
     assert.deepEqual(news.triggers.map(t => t.kind), ['allowance'], all);

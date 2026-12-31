@@ -2,15 +2,15 @@
 // to the browser as source text.
 import type { Capture, Sample } from './types.ts';
 
-export const PAY = String.raw`assin(?:e|ar|ante)\b|assinatura\b(?! (?:digital|eletr[ôo]nica))|exclusiv[oa]s? para|subscri(?:be|ber|ption)|suscr[ií]b|suscriptor|suscripci|prenumer|subskryp|dost[eę]p do|j[áa] (?:é|sou) assinante|limite de (?:mat[ée]rias|leitura|artigos|not[íi]cias|acessos)|free articles?|continue reading|keep reading|members? only`;
+export const PAY = String.raw`assin(?:e|ar)\b(?! (?:[ao]s?|uma?|este|esse|esta|essa) (?:escritura|contrato|acordo|documento|termo|decreto|lei|carta|manifesto|cheque))|assinantes?\b|assinatura\b(?! (?:digital|eletr[ôo]nica))|exclusiv[oa]s? para|subscri(?:be|ber|ption)|suscr[ií]b|suscriptor|suscripci|prenumer|subskryp|dost[eę]p do|j[áa] (?:é|sou) assinante|limite de (?:mat[ée]rias|leitura|artigos|not[íi]cias|acessos)|free articles?|continue reading|keep reading|members? only`;
 export const REGISTER = String.raw`cadastr|crie (?:a )?(?:sua )?conta|fa[çc]a (?:o )?(?:seu )?login|entre (?:com|na) sua conta|registe-se|registre-se|create (?:a |your )?(?:free )?account|register (?:to|for|now|free)|sign (?:in|up) to|log in to|reg[íi]strate|inicia sesi[óo]n|zaloguj|zarejestruj`;
 
 /** Words that ask the reader to pay, or to register. */
 export const PROMPT = `${PAY}|${REGISTER}`;
 
 /** Everything a reader could see, block by block, with what hides each one. */
-export function capture(arg: { pay: string; locked: boolean }): Capture {
-  const kw = new RegExp(arg.pay, 'i');
+export function capture(arg: { prompt: string; locked: boolean }): Capture {
+  const kw = new RegExp(arg.prompt, 'i');
   const vw = innerWidth, vh = innerHeight;
   const norm = (s: string) => s.replace(/\s+/g, ' ').trim();
   const count = (s: string) => (s.match(/[\p{L}\p{N}]+/gu) || []).length;
@@ -230,11 +230,11 @@ export function dismissOverlay(): string | null {
 }
 
 /** Presses a free "read more" button, which clips text without being a Paywall. */
-export function expandArticle(pay: string): string | null {
+export function expandArticle(prompt: string): string | null {
   const more = /^(ler|leia|ver|mostrar|continuar|continue) (mais|lendo|a ler|lendo a mat[ée]ria|mat[ée]ria completa|tudo)$|^(read|show|see) (more|full (article|story))$|^(leer|ver|seguir) (m[áa]s|leyendo)$/i;
   for (const b of document.querySelectorAll<HTMLElement>('button, [role=button], a[href^="#"], a:not([href])')) {
     const t = (b.innerText || '').trim();
-    if (!more.test(t) || b.offsetHeight === 0 || new RegExp(pay, 'i').test(b.parentElement?.innerText.slice(0, 400) || '')) continue;
+    if (!more.test(t) || b.offsetHeight === 0 || new RegExp(prompt, 'i').test(b.parentElement?.innerText.slice(0, 400) || '')) continue;
     b.click();
     return `expand: ${t}`;
   }

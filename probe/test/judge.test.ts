@@ -2,7 +2,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { analyse } from '../src/analyse.ts';
-import { RELEASES, type BlockState, type Condition, type Prompt, type Visit } from '../src/types.ts';
+import type { Prober } from '../src/browser.ts';
+import { investigate } from '../src/experiment.ts';
+import { RELEASES, type BlockState, type Condition, type Genre, type Prompt, type Visit } from '../src/types.ts';
 import { prose } from './site.ts';
 
 type Made = {
@@ -162,11 +164,54 @@ test('opinion visited after news used up a count kept by the server is in doubt'
   const found = analyse('jornal', [...news, ...opinion]).genres[1];
   assert.equal(found.kind, 'soft', JSON.stringify(found));
   assert.notEqual(found.confidence, 'high');
-  assert.match(found.notes.join(), /other Genre/);
+  assert.equal(found.triggers[0].kind, 'inconclusive');
 });
 
 test('text sent only as metadata was never put on the page', () => {
   const f = judge(n => ({ sent: text(n, 1), prompt: true, ld: { articleBody: text(n, 14).join('\n') } }));
   assert.deepEqual(f.genres[0].concealments, ['unrendered'], JSON.stringify(f.genres[0]));
   assert.equal(f.genres[0].releases.find(r => r.name === 'read-html')?.worked, 4);
+});
+
+test('"no Paywall" needs most of the articles to be settled', () => {
+  const f = judge(n => n % 2 ? { sent: text(n, 14) } : { sent: text(n, 2), prompt: true });
+  assert.equal(f.paywall, 'unknown', JSON.stringify(f.genres));
+});
+
+// The plan of src/experiment.ts, run against a Publication that lives in memory.
+type Session = Set<number>;
+async function plan(site: (n: number, genre: Genre, ip: Session, session: Session) => Made) {
+  const ip: Session = new Set();
+  let n = 0;
+  const open = async (ask: Ask, session: Session) => {
+    const id = Number(ask.url.split('/').pop());
+    return { ...visit(id, { ...site(id, ask.genre, ip, session), condition: ask.condition, position: ask.position }), url: ask.url, genre: ask.genre };
+  };
+  const prober = { get order() { return n++; }, once: (ask: Ask) => open(ask, new Set()), reader: async () => { const session: Session = new Set(); return { visit: (ask: Ask) => open(ask, session), close: async () => {} }; } };
+  const pool = (genre: Genre, from: number) => Array.from({ length: 14 }, (_, i) => ({ url: `https://jornal.com.br/${genre}/${from + i}`, genre }));
+  return analyse('jornal', await investigate(prober as unknown as Prober, [...pool('news', 1), ...pool('opinion', 101)], { articles: 4, sequence: 8, pauseMs: 0 }));
+}
+type Ask = { url: string; genre: Genre; condition: Condition; position?: number };
+const covered = (n: number): Made => ({ sent: text(n, 14), shown: text(n, 2), hiddenAs: 'covered', prompt: true });
+/** Counts each new article once; those already counted stay open. */
+const counts = (size: number, seen: Session, n: number) => seen.has(n) || seen.size < size ? !!seen.add(n) : false;
+
+test('articles blocked once a server has counted enough different ones are not reported as paid', async () => {
+  for (const size of [2, 5, 8, 12]) {
+    const f = await plan((n, _g, ip) => counts(size, ip, n) ? { sent: text(n, 14) } : covered(n));
+    for (const g of f.genres) {
+      assert.notEqual(g.confidence, 'high', `${size}: ${JSON.stringify(g)}`);
+      assert.ok(!g.triggers.some(t => t.kind !== 'inconclusive'), `${size}: ${JSON.stringify(g.triggers)}`);
+    }
+  }
+});
+
+test('articles that open after a block show that the blocked ones are paid', async () => {
+  const f = await plan((n, genre) => genre === 'opinion' || n % 4 === 0 ? covered(n) : { sent: text(n, 14) });
+  assert.deepEqual(f.genres.map(g => [g.triggers.map(t => t.kind).join(), g.confidence]), [['selected-articles', 'high'], ['every-article', 'high']], JSON.stringify(f.genres));
+});
+
+test('an Allowance counted by the browser is measured, whatever it counts', async () => {
+  const f = await plan((n, _g, _ip, session) => counts(3, session, n) ? { sent: text(n, 14) } : covered(n));
+  assert.deepEqual(f.genres.map(g => [g.allowance.free, g.allowance.countedBy, g.confidence]), [[3, 'browser', 'high'], [3, 'browser', 'high']], JSON.stringify(f.genres));
 });

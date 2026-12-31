@@ -139,7 +139,7 @@ export class Reader {
 
     const shoot = async () => { if (ask.screenshot && await attempt(() => p.screenshot({ path: ask.screenshot as `${string}.png` }), 15000)) visit.screenshot = ask.screenshot; };
     const look = async (): Promise<Capture | null> => {
-      const c = await attempt(() => p.evaluate(capture, { pay: PROMPT, locked: visit.scrollLocked }), 40000);
+      const c = await attempt(() => p.evaluate(capture, { prompt: PROMPT, locked: visit.scrollLocked }), 40000);
       if (c) c.prompts.push(...await this.framePrompts(p));
       return c;
     };
